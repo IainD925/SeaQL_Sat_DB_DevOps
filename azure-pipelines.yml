@@ -1,5 +1,5 @@
-# Demo pipeline: Azure SQL + Azure DevOps + Key Vault-backed secrets + Soda + Great Expectations
-# Queue the pipeline with demoScenario=baseline for a green run, then re-run with schema / duplicates / reference to show the gate fail.
+# Token-based demo pipeline: Azure SQL + Azure DevOps + AAD access token + Soda + Great Expectations
+# Uses Azure CLI to acquire short-lived access tokens instead of SQL username/password secrets.
 
 trigger: none
 
@@ -25,75 +25,79 @@ variables:
 
 stages:
 - stage: ResetAndSeed
-  displayName: Reset and seed demo database
+  displayName: Reset and seed demo database (token auth)
   jobs:
   - job: ResetDb
-    displayName: Apply baseline SQL scripts
+    displayName: Apply baseline SQL scripts with AAD token
     pool:
       vmImage: $(vmImage)
     steps:
     - checkout: self
 
-    - task: SqlAzureDacpacDeployment@1
-      displayName: Reset demo schema
+    - task: AzureCLI@2
+      displayName: Acquire Azure SQL access token
       inputs:
         azureSubscription: '$(azureServiceConnection)'
-        AuthenticationType: 'server'
-        ServerName: '$(SQL_HOST)'
-        DatabaseName: '$(DB_NAME)'
-        SqlUsername: '$(SQL_USER)'
-        SqlPassword: '$(SQL_PASSWORD)'
-        deployType: 'SqlTask'
-        SqlFile: '00_reset_demo.sql'
-        IpDetectionMethod: 'AutoDetect'
+        scriptType: pscore
+        scriptLocation: inlineScript
+        inlineScript: |
+          $token = az account get-access-token --resource https://database.windows.net --query accessToken -o tsv
+          if (-not $token) { throw 'Failed to acquire Azure SQL access token.' }
+          Write-Host "##vso[task.setvariable variable=AZURE_SQL_ACCESS_TOKEN;issecret=true]$token"
 
-    - task: SqlAzureDacpacDeployment@1
-      displayName: Seed valid demo data
-      inputs:
-        azureSubscription: '$(azureServiceConnection)'
-        AuthenticationType: 'server'
-        ServerName: '$(SQL_HOST)'
-        DatabaseName: '$(DB_NAME)'
-        SqlUsername: '$(SQL_USER)'
-        SqlPassword: '$(SQL_PASSWORD)'
-        deployType: 'SqlTask'
-        SqlFile: '01_seed_data.sql'
-        IpDetectionMethod: 'AutoDetect'
+    - powershell: |
+        if (-not (Get-Module -ListAvailable -Name SqlServer)) {
+          Install-Module -Name SqlServer -Scope CurrentUser -Force -AllowClobber
+        }
+        $server = '$(SQL-HOST)'
+        $db = '$(DB-NAME)'
+        $token = '$(AZURE_SQL_ACCESS_TOKEN)'
+        Invoke-Sqlcmd -ServerInstance $server -Database $db -AccessToken $token -InputFile '00_reset_demo.sql' -ConnectionTimeout 30
+        Invoke-Sqlcmd -ServerInstance $server -Database $db -AccessToken $token -InputFile '01_seed_data.sql' -ConnectionTimeout 30
+      displayName: Reset and seed with Invoke-Sqlcmd token auth
 
 - stage: IntroduceIssue
-  displayName: Apply intentional demo issue
+  displayName: Apply intentional demo issue (token auth)
   dependsOn: ResetAndSeed
   condition: and(succeeded(), ne('${{ parameters.demoScenario }}', 'baseline'))
   jobs:
   - job: BreakTheData
-    displayName: Introduce intentional defect
+    displayName: Introduce intentional defect with AAD token
     pool:
       vmImage: $(vmImage)
     steps:
     - checkout: self
 
-    - task: SqlAzureDacpacDeployment@1
-      displayName: Apply ${{ parameters.demoScenario }} defect
+    - task: AzureCLI@2
+      displayName: Acquire Azure SQL access token
       inputs:
         azureSubscription: '$(azureServiceConnection)'
-        AuthenticationType: 'server'
-        ServerName: '$(SQL_HOST)'
-        DatabaseName: '$(DB_NAME)'
-        SqlUsername: '$(SQL_USER)'
-        SqlPassword: '$(SQL_PASSWORD)'
-        deployType: 'SqlTask'
-        SqlFile: 'break_${{ parameters.demoScenario }}.sql'
-        IpDetectionMethod: 'AutoDetect'
+        scriptType: pscore
+        scriptLocation: inlineScript
+        inlineScript: |
+          $token = az account get-access-token --resource https://database.windows.net --query accessToken -o tsv
+          if (-not $token) { throw 'Failed to acquire Azure SQL access token.' }
+          Write-Host "##vso[task.setvariable variable=AZURE_SQL_ACCESS_TOKEN;issecret=true]$token"
+
+    - powershell: |
+        if (-not (Get-Module -ListAvailable -Name SqlServer)) {
+          Install-Module -Name SqlServer -Scope CurrentUser -Force -AllowClobber
+        }
+        $server = '$(SQL-HOST)'
+        $db = '$(DB-NAME)'
+        $token = '$(AZURE_SQL_ACCESS_TOKEN)'
+        Invoke-Sqlcmd -ServerInstance $server -Database $db -AccessToken $token -InputFile "break_${{ parameters.demoScenario }}.sql" -ConnectionTimeout 30
+      displayName: Apply defect script with Invoke-Sqlcmd token auth
 
 - stage: DQ_Gates
-  displayName: Contract gates
+  displayName: Contract gates (token auth)
   dependsOn:
   - ResetAndSeed
   - IntroduceIssue
   condition: succeeded('ResetAndSeed')
   jobs:
   - job: ValidateContracts
-    displayName: Run Soda and Great Expectations
+    displayName: Run Soda and Great Expectations with token auth
     pool:
       vmImage: $(vmImage)
     steps:
@@ -108,6 +112,17 @@ stages:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
       displayName: Install Python dependencies
+
+    - task: AzureCLI@2
+      displayName: Acquire Azure SQL access token
+      inputs:
+        azureSubscription: '$(azureServiceConnection)'
+        scriptType: pscore
+        scriptLocation: inlineScript
+        inlineScript: |
+          $token = az account get-access-token --resource https://database.windows.net --query accessToken -o tsv
+          if (-not $token) { throw 'Failed to acquire Azure SQL access token.' }
+          Write-Host "##vso[task.setvariable variable=AZURE_SQL_ACCESS_TOKEN;issecret=true]$token"
 
     - powershell: |
         New-Item -ItemType Directory -Force -Path artifacts | Out-Null
@@ -129,10 +144,9 @@ stages:
       displayName: Run Soda contract gate
       env:
         DEMO_SCENARIO: ${{ parameters.demoScenario }}
-        SQL_HOST: $(SQL_HOST)
-        DB_NAME: $(DB_NAME)
-        SQL_USER: $(SQL_USER)
-        SQL_PASSWORD: $(SQL_PASSWORD)
+        SQL_HOST: $(SQL-HOST)
+        DB_NAME: $(DB-NAME)
+        AZURE_SQL_ACCESS_TOKEN: $(AZURE_SQL_ACCESS_TOKEN)
 
     - powershell: |
         python ge/ge_validate_orders.py
@@ -145,10 +159,9 @@ stages:
       displayName: Run Great Expectations contract gate
       env:
         DEMO_SCENARIO: ${{ parameters.demoScenario }}
-        SQL_HOST: $(SQL_HOST)
-        DB_NAME: $(DB_NAME)
-        SQL_USER: $(SQL_USER)
-        SQL_PASSWORD: $(SQL_PASSWORD)
+        SQL_HOST: $(SQL-HOST)
+        DB_NAME: $(DB-NAME)
+        AZURE_SQL_ACCESS_TOKEN: $(AZURE_SQL_ACCESS_TOKEN)
 
     - task: PublishBuildArtifacts@1
       displayName: Publish contract evidence

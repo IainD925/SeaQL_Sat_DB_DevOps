@@ -3,7 +3,6 @@ data_source dq_sql:
   connection:
     server: ${SQL_HOST}
     database: ${DB_NAME}
-    username: ${SQL_USER}
-    password: ${SQL_PASSWORD}
+    access_token: ${AZURE_SQL_ACCESS_TOKEN}
     encrypt: true
     trust_server_certificate: false

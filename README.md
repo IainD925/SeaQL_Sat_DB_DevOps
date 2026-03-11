@@ -4,7 +4,7 @@ This repository contains a practical demo used in the presentation:
 
 **Database DevOps Safety Harness: Automating Data Quality Gates with Great Expectations and Soda**
 
-The goal is to show how to treat data quality checks as first-class deployment tests for Azure SQL Database in Azure DevOps.
+Goal: demonstrate data quality checks as first-class deployment tests for Azure SQL Database deployments in Azure DevOps.
 
 ## Why this demo exists
 
@@ -22,9 +22,9 @@ Database releases can pass migration steps and still fail in production because 
 - `break_schema.sql`: Introduces schema drift by renaming `orders.order_total`.
 - `break_duplicates.sql`: Introduces a duplicate logical key (`order_id`).
 - `break_reference.sql`: Introduces referential and business-rule failures.
-- `azure-pipelines.yml`: Multi-stage Azure DevOps pipeline that seeds data, injects optional defects, runs DQ gates, and fails on contract violations.
+- `azure-pipelines.yml`: Multi-stage Azure DevOps pipeline using Azure SQL AAD access tokens for reset/seed, defect injection, and DQ contract gates.
 - `requirements.txt`: Python dependencies for Soda and Great Expectations.
-- `soda/configuration.yml`: Soda SQL Server datasource configuration.
+- `soda/configuration.yml`: Soda SQL Server datasource configuration using an Azure SQL access token.
 - `soda/checks.baseline.yml`: Full Soda contract suite for the green-path baseline run.
 - `soda/checks.schema.yml`: Soda schema drift check suite.
 - `soda/checks.duplicates.yml`: Soda duplicate key check suite.
@@ -61,11 +61,12 @@ Before running the demo pipeline, configure:
 1. Azure DevOps service connection named in `azure-pipelines.yml` (`sc-azure-demo` by default).
 2. Variable group linked to Key Vault (`kv-db-devops-safety-harness-demo` by default).
 3. Secrets/variables expected by the pipeline:
-	- `SQL_HOST`
-	- `DB_NAME`
-	- `SQL_USER`
-	- `SQL_PASSWORD`
+	- `SQL-HOST`
+	- `DB-NAME`
 4. An Azure SQL Database reachable from the hosted agent.
+
+5. Ensure the Azure DevOps service principal exists as an AAD user in the target database with the required permissions.
+This supports token authentication in which the pipeline acquires a short-lived Azure SQL access token at runtime with Azure CLI and uses that token for SQL script execution, Soda scans, and Great Expectations checks.
 
 ## Validation assets and evidence
 
@@ -76,14 +77,12 @@ Expected evidence includes:
 - `artifacts/soda_scan.json`
 - `artifacts/great_expectations_results.json`
 
-## Running the presentation demo
+## Running the demo
 
-Suggested live sequence:
-
-1. Queue with `demoScenario=baseline` to show a passing deployment and gate run.
-2. Queue with `demoScenario=schema` to show schema drift detection.
-3. Queue with `demoScenario=duplicates` to show uniqueness failure.
-4. Queue with `demoScenario=reference` to show referential and business-rule failure.
+1. Release with `demoScenario=baseline` to show a passing deployment and gate run.
+2. Release with `demoScenario=schema` to show schema drift detection.
+3. Release with `demoScenario=duplicates` to show uniqueness failure.
+4. Release with `demoScenario=reference` to show referential and business-rule failure.
 5. Open published artifact `dq-evidence` and pipeline logs to compare Soda vs Great Expectations outputs.
 
 ## How this maps to Data Contracts and DevOps
@@ -100,11 +99,3 @@ This demo illustrates:
 - DBAs: Add low-friction quality safety nets around current deployment workflows.
 - Data engineers: Shift data quality left into release automation.
 - DevOps engineers: Extend standard build-test-release patterns to include data contracts.
-
-## Contributing
-
-Contributions are welcome for:
-
-- Additional failure scenarios (null spikes, distribution drift, SLA checks)
-- Expanded rule coverage in Great Expectations and Soda
-- Reusable Azure DevOps templates for SQL data platforms

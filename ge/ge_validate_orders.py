@@ -1,11 +1,13 @@
 import json
 import os
+import struct
 import sys
 from pathlib import Path
 
 import great_expectations as gx
 import pandas as pd
 from sqlalchemy import create_engine
+from sqlalchemy.engine import URL
 
 
 def _result_success(result):
@@ -26,6 +28,30 @@ def _build_connection_string():
         "&Encrypt=yes"
         "&TrustServerCertificate=no"
     )
+
+
+def _build_engine():
+    token = os.environ.get("AZURE_SQL_ACCESS_TOKEN", "").strip()
+    if token:
+        host = os.environ["SQL_HOST"]
+        db = os.environ["DB_NAME"]
+        driver = os.environ.get("SQL_ODBC_DRIVER", "ODBC Driver 18 for SQL Server")
+        token_bytes = token.encode("utf-16-le")
+        token_struct = struct.pack(f"<I{len(token_bytes)}s", len(token_bytes), token_bytes)
+
+        url = URL.create(
+            "mssql+pyodbc",
+            host=host,
+            database=db,
+            query={
+                "driver": driver,
+                "Encrypt": "yes",
+                "TrustServerCertificate": "no",
+            },
+        )
+        return create_engine(url, connect_args={"attrs_before": {1256: token_struct}})
+
+    return create_engine(_build_connection_string())
 
 
 def _query_dataframe(engine, sql):
@@ -54,7 +80,7 @@ def main():
         return 2
 
     try:
-        engine = create_engine(_build_connection_string())
+        engine = _build_engine()
         headline = _scenario_headline(scenario)
         print(f"Great Expectations scenario headline: {headline}")
 
