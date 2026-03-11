@@ -1,0 +1,9 @@
+data_source dq_sql:
+  type: sqlserver
+  connection:
+    server: ${SQL_HOST}
+    database: ${DB_NAME}
+    username: ${SQL_USER}
+    password: ${SQL_PASSWORD}
+    encrypt: true
+    trust_server_certificate: false

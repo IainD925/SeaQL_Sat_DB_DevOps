@@ -1,0 +1,165 @@
+# Demo pipeline: Azure SQL + Azure DevOps + Key Vault-backed secrets + Soda + Great Expectations
+# Queue the pipeline with demoScenario=baseline for a green run, then re-run with schema / duplicates / reference to show the gate fail.
+
+trigger: none
+
+parameters:
+- name: demoScenario
+  displayName: Demo scenario
+  type: string
+  default: baseline
+  values:
+  - baseline
+  - schema
+  - duplicates
+  - reference
+
+variables:
+- group: kv-db-devops-safety-harness-demo   # Azure DevOps variable group linked to Azure Key Vault
+- name: azureServiceConnection
+  value: sc-azure-demo
+- name: pythonVersion
+  value: '3.11'
+- name: vmImage
+  value: windows-latest
+
+stages:
+- stage: ResetAndSeed
+  displayName: Reset and seed demo database
+  jobs:
+  - job: ResetDb
+    displayName: Apply baseline SQL scripts
+    pool:
+      vmImage: $(vmImage)
+    steps:
+    - checkout: self
+
+    - task: SqlAzureDacpacDeployment@1
+      displayName: Reset demo schema
+      inputs:
+        azureSubscription: '$(azureServiceConnection)'
+        AuthenticationType: 'server'
+        ServerName: '$(SQL_HOST)'
+        DatabaseName: '$(DB_NAME)'
+        SqlUsername: '$(SQL_USER)'
+        SqlPassword: '$(SQL_PASSWORD)'
+        deployType: 'SqlTask'
+        SqlFile: '00_reset_demo.sql'
+        IpDetectionMethod: 'AutoDetect'
+
+    - task: SqlAzureDacpacDeployment@1
+      displayName: Seed valid demo data
+      inputs:
+        azureSubscription: '$(azureServiceConnection)'
+        AuthenticationType: 'server'
+        ServerName: '$(SQL_HOST)'
+        DatabaseName: '$(DB_NAME)'
+        SqlUsername: '$(SQL_USER)'
+        SqlPassword: '$(SQL_PASSWORD)'
+        deployType: 'SqlTask'
+        SqlFile: '01_seed_data.sql'
+        IpDetectionMethod: 'AutoDetect'
+
+- stage: IntroduceIssue
+  displayName: Apply intentional demo issue
+  dependsOn: ResetAndSeed
+  condition: and(succeeded(), ne('${{ parameters.demoScenario }}', 'baseline'))
+  jobs:
+  - job: BreakTheData
+    displayName: Introduce intentional defect
+    pool:
+      vmImage: $(vmImage)
+    steps:
+    - checkout: self
+
+    - task: SqlAzureDacpacDeployment@1
+      displayName: Apply ${{ parameters.demoScenario }} defect
+      inputs:
+        azureSubscription: '$(azureServiceConnection)'
+        AuthenticationType: 'server'
+        ServerName: '$(SQL_HOST)'
+        DatabaseName: '$(DB_NAME)'
+        SqlUsername: '$(SQL_USER)'
+        SqlPassword: '$(SQL_PASSWORD)'
+        deployType: 'SqlTask'
+        SqlFile: 'break_${{ parameters.demoScenario }}.sql'
+        IpDetectionMethod: 'AutoDetect'
+
+- stage: DQ_Gates
+  displayName: Contract gates
+  dependsOn:
+  - ResetAndSeed
+  - IntroduceIssue
+  condition: succeeded('ResetAndSeed')
+  jobs:
+  - job: ValidateContracts
+    displayName: Run Soda and Great Expectations
+    pool:
+      vmImage: $(vmImage)
+    steps:
+    - checkout: self
+
+    - task: UsePythonVersion@0
+      displayName: Use Python $(pythonVersion)
+      inputs:
+        versionSpec: '$(pythonVersion)'
+
+    - powershell: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+      displayName: Install Python dependencies
+
+    - powershell: |
+        New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+        $scenario = "${{ parameters.demoScenario }}"
+        switch ($scenario) {
+          "schema" { $headline = "EXPECTED FAILURE: Schema drift detected (missing required column order_total)." }
+          "duplicates" { $headline = "EXPECTED FAILURE: Duplicate logical key detected (order_id must be unique)." }
+          "reference" { $headline = "EXPECTED FAILURE: Broken reference detected (orders without matching customers)." }
+          default { $headline = "EXPECTED PASS: Baseline contract checks should all pass." }
+        }
+        Write-Host "Soda scenario headline: $headline"
+        soda scan -d dq_sql -c soda/configuration.yml soda/checks.${{ parameters.demoScenario }}.yml -o artifacts/soda_scan.json
+        $code = $LASTEXITCODE
+        Write-Host "##vso[task.setvariable variable=SodaExitCode]$code"
+        if ($code -ne 0) {
+          Write-Host "##vso[task.logissue type=warning]Soda contract checks failed."
+        }
+        exit 0
+      displayName: Run Soda contract gate
+      env:
+        DEMO_SCENARIO: ${{ parameters.demoScenario }}
+        SQL_HOST: $(SQL_HOST)
+        DB_NAME: $(DB_NAME)
+        SQL_USER: $(SQL_USER)
+        SQL_PASSWORD: $(SQL_PASSWORD)
+
+    - powershell: |
+        python ge/ge_validate_orders.py
+        $code = $LASTEXITCODE
+        Write-Host "##vso[task.setvariable variable=GxExitCode]$code"
+        if ($code -ne 0) {
+          Write-Host "##vso[task.logissue type=warning]Great Expectations contract checks failed."
+        }
+        exit 0
+      displayName: Run Great Expectations contract gate
+      env:
+        DEMO_SCENARIO: ${{ parameters.demoScenario }}
+        SQL_HOST: $(SQL_HOST)
+        DB_NAME: $(DB_NAME)
+        SQL_USER: $(SQL_USER)
+        SQL_PASSWORD: $(SQL_PASSWORD)
+
+    - task: PublishBuildArtifacts@1
+      displayName: Publish contract evidence
+      condition: always()
+      inputs:
+        PathtoPublish: 'artifacts'
+        ArtifactName: 'dq-evidence'
+
+    - powershell: |
+        if ("$(SodaExitCode)" -ne "0" -or "$(GxExitCode)" -ne "0") {
+          throw "Data contract gate failed. Review the dq-evidence artefact."
+        }
+        Write-Host "Both contract gates passed."
+      displayName: Fail pipeline if either gate failed

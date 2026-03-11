@@ -1,0 +1,8 @@
+checks for dbo.orders [no_orphan_customers]:
+  - failed rows:
+      name: no_orphan_customers
+      fail query: |
+        SELECT o.*
+        FROM dbo.orders o
+        LEFT JOIN dbo.customers c ON c.customer_id = o.customer_id
+        WHERE c.customer_id IS NULL

@@ -1,0 +1,5 @@
+checks for dbo.orders:
+  - schema:
+      fail:
+        when required column missing:
+          - order_total

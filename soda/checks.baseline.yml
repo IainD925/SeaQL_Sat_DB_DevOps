@@ -1,0 +1,23 @@
+checks for dbo.orders:
+  - row_count > 0
+  - missing_count(order_id) = 0
+  - duplicate_count(order_id) = 0
+  - missing_count(order_total) = 0
+  - min(order_total) >= 0
+
+checks for dbo.orders [no_orphan_customers]:
+  - failed rows:
+      name: no_orphan_customers
+      fail query: |
+        SELECT o.*
+        FROM dbo.orders o
+        LEFT JOIN dbo.customers c ON c.customer_id = o.customer_id
+        WHERE c.customer_id IS NULL
+
+checks for dbo.orders [ship_after_order]:
+  - failed rows:
+      name: ship_after_order
+      fail query: |
+        SELECT *
+        FROM dbo.orders
+        WHERE ship_date < order_date
