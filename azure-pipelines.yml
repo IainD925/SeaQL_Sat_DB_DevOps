@@ -10,15 +10,15 @@ parameters:
   default: baseline
   values:
   - baseline
-  - schema
   - duplicates
   - reference
+  - schema
 
 variables:
 - name: azureServiceConnection
   value: sc-azure-data-contracts-demo
 - name: keyVaultName
-  value: kv-db-devops-safety-harness-uks
+  value: kv-db-devops-harness-uks
 - name: pythonVersion
   value: '3.11'
 - name: vmImage
@@ -153,9 +153,9 @@ stages:
         New-Item -ItemType Directory -Force -Path artifacts | Out-Null
         $scenario = "${{ parameters.demoScenario }}"
         switch ($scenario) {
-          "schema" { $headline = "EXPECTED FAILURE: Schema drift detected (missing required column order_total)." }
           "duplicates" { $headline = "EXPECTED FAILURE: Duplicate logical key detected (order_id must be unique)." }
           "reference" { $headline = "EXPECTED FAILURE: Broken reference detected (orders without matching customers)." }
+          "schema" { $headline = "EXPECTED FAILURE: Schema drift detected (missing required column order_total)." }
           default { $headline = "EXPECTED PASS: Baseline contract checks should all pass." }
         }
         Write-Host "Soda scenario headline: $headline"
