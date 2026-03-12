@@ -22,7 +22,7 @@ Database releases can pass migration steps and still fail in production because 
 - `break_schema.sql`: Introduces schema drift by renaming `orders.order_total`.
 - `break_duplicates.sql`: Introduces a duplicate logical key (`order_id`).
 - `break_reference.sql`: Introduces referential and business-rule failures.
-- `azure-pipelines.yml`: Multi-stage Azure DevOps pipeline using Azure SQL AAD access tokens for reset/seed, defect injection, and DQ contract gates.
+- `azure-pipelines.yml`: Multi-stage Azure DevOps pipeline using direct Azure Key Vault secret retrieval (`AzureKeyVault@2`) and Azure SQL AAD access tokens for reset/seed, defect injection, and DQ contract gates.
 - `requirements.txt`: Python dependencies for Soda and Great Expectations.
 - `soda/configuration.yml`: Soda SQL Server datasource configuration using an Azure SQL access token.
 - `soda/checks.baseline.yml`: Full Soda contract suite for the green-path baseline run.
@@ -59,14 +59,16 @@ For presentation clarity, the gate logic is scenario-aware so each non-baseline 
 Before running the demo pipeline, configure:
 
 1. Azure DevOps service connection named in `azure-pipelines.yml` (`sc-azure-demo` by default).
-2. Variable group linked to Key Vault (`kv-db-devops-safety-harness-demo` by default).
-3. Secrets/variables expected by the pipeline:
+2. Key Vault named in `azure-pipelines.yml` (`kv-db-devops-safety-harness-demo` by default).
+3. Secrets expected by the pipeline:
 	- `SQL-HOST`
 	- `DB-NAME`
 4. An Azure SQL Database reachable from the hosted agent.
 
 5. Ensure the Azure DevOps service principal exists as an AAD user in the target database with the required permissions.
 This supports token authentication in which the pipeline acquires a short-lived Azure SQL access token at runtime with Azure CLI and uses that token for SQL script execution, Soda scans, and Great Expectations checks.
+
+The pipeline also retrieves only `SQL-HOST` and `DB-NAME` directly from Key Vault at runtime using `AzureKeyVault@2` with `RunAsPreJob: true`, which keeps secret usage explicit in YAML and avoids variable-group indirection.
 
 ## Validation assets and evidence
 

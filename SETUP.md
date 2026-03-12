@@ -43,9 +43,9 @@ Note the **display name of the App Registration / Service Principal** created fo
 
 ---
 
-## 4. Key Vault and Variable Group
+## 4. Key Vault for Direct YAML Secret Retrieval
 
-The pipeline references a variable group called `kv-db-devops-safety-harness-demo` that is linked to an Azure Key Vault.
+The pipeline uses `AzureKeyVault@2` directly in YAML and retrieves secrets at job runtime.
 
 ### Create the Key Vault (if needed)
 
@@ -59,15 +59,24 @@ The pipeline references a variable group called `kv-db-devops-safety-harness-dem
 
 3. Under **Access policies** (or RBAC, depending on your vault's permission model), grant the Azure DevOps service principal **Get** and **List** permissions on **Secrets**.
 
-### Link the Variable Group
+### Reference Key Vault in pipeline YAML
 
-1. In Azure DevOps, go to **Pipelines → Library**.
-2. Click **+ Variable group**.
-3. Name it **`kv-db-devops-safety-harness-demo`** (must match the `group:` in `azure-pipelines.yml`).
-4. Toggle **Link secrets from an Azure key vault as variables**.
-5. Select the service connection (`sc-azure-demo`) and the Key Vault.
-6. Click **+ Add** and select `SQL-HOST` and `DB-NAME`.
-7. Save.
+The provided `azure-pipelines.yml` already includes:
+
+```yaml
+- task: AzureKeyVault@2
+   inputs:
+      azureSubscription: '$(azureServiceConnection)'
+      KeyVaultName: '$(keyVaultName)'
+      SecretsFilter: 'SQL-HOST,DB-NAME'
+      RunAsPreJob: true
+```
+
+`RunAsPreJob: true` ensures secrets are available to all subsequent tasks in the job.
+
+### Optional multi-environment vault naming
+
+For Dev/Test/Prod, use separate vaults and set `keyVaultName` per stage (for example, `kv-db-devops-harness-dev`, `kv-db-devops-harness-test`, `kv-db-devops-harness-prod`).
 
 ---
 
@@ -124,7 +133,7 @@ Expected result: `type_desc = EXTERNAL_USER`, `authentication_type_desc = EXTERN
 
 1. In Azure DevOps, go to **Pipelines → New pipeline**.
 2. Point it at this repository and select `azure-pipelines.yml`.
-3. On the first run, Azure DevOps will prompt you to authorize the service connection and variable group — approve both.
+3. On the first run, Azure DevOps will prompt you to authorize the service connection — approve it.
 4. Run with the `demoScenario` parameter set to `baseline` for the first test.
 
 ---
@@ -154,7 +163,7 @@ Azure SQL validates the token's `oid` / `appid` claim against the contained data
 | Soda scan exits with connection error | `AZURE_SQL_ACCESS_TOKEN` env var not passed or expired | Confirm the env mapping in the pipeline YAML; tokens expire after ~1 hour |
 | `ODBC Driver 18 for SQL Server` not found | Driver missing on build agent | The `windows-latest` hosted image includes this driver by default; if using a self-hosted agent, install the driver |
 | `pip install` fails for `pyodbc` | Missing C build tools on Linux agents | This pipeline uses `windows-latest`; if switching to Linux, install `unixodbc-dev` first |
-| Variable group not authorized | Pipeline has not been granted access to the variable group | In **Pipelines → Library**, open the variable group and click **Pipeline permissions → +** to authorize |
+| `AzureKeyVault@2` cannot read secrets | Service connection identity is missing `get`/`list` on vault secrets | Grant Key Vault Secrets `Get` and `List` to the service principal used by `sc-azure-demo` |
 
 ---
 
@@ -165,5 +174,5 @@ To tear down the demo resources:
 1. Delete the Azure SQL Database and logical server (or just the database if the server is shared).
 2. Remove the Key Vault secrets or delete the Key Vault.
 3. Delete the service connection in Azure DevOps.
-4. Remove the variable group from **Pipelines → Library**.
+4. Remove pipeline access from the Key Vault or delete the Key Vault.
 5. Delete the pipeline definition if no longer needed.
