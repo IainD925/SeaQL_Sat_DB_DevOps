@@ -244,6 +244,7 @@ stages:
           }
 
           Write-Host "Soda will use ODBC driver: $sodaDriver"
+          $env:SODA_SQL_DRIVER = $sodaDriver
           Write-Host "##vso[task.setvariable variable=SODA_SQL_DRIVER]$sodaDriver"
 
           switch ($scenario) {
