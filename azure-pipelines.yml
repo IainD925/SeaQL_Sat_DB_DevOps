@@ -58,11 +58,42 @@ stages:
         if (-not (Get-Module -ListAvailable -Name SqlServer)) {
           Install-Module -Name SqlServer -Scope CurrentUser -Force -AllowClobber
         }
+
+        function Invoke-SqlFileWithRetry {
+          param(
+            [string]$Server,
+            [string]$Database,
+            [string]$AccessToken,
+            [string]$InputFile,
+            [int]$MaxAttempts = 5
+          )
+
+          for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+            try {
+              Invoke-Sqlcmd -ServerInstance $Server -Database $Database -AccessToken $AccessToken -InputFile $InputFile -ConnectionTimeout 30
+              Write-Host "Successfully applied $InputFile on attempt $attempt."
+              return
+            }
+            catch {
+              $msg = $_.Exception.Message
+              $isTransient = ($msg -match 'is not currently available') -or ($msg -match 'transport-level error') -or ($msg -match 'timeout')
+              if (-not $isTransient -or $attempt -eq $MaxAttempts) {
+                throw
+              }
+
+              $delaySeconds = [Math]::Min(60, 10 * $attempt)
+              Write-Host "Transient SQL error while applying $InputFile (attempt $attempt/$MaxAttempts): $msg"
+              Write-Host "Retrying in $delaySeconds seconds..."
+              Start-Sleep -Seconds $delaySeconds
+            }
+          }
+        }
+
         $server = '$(SQL-HOST)'
         $db = '$(DB-NAME)'
         $token = '$(AZURE_SQL_ACCESS_TOKEN)'
-        Invoke-Sqlcmd -ServerInstance $server -Database $db -AccessToken $token -InputFile '00_reset_demo.sql' -ConnectionTimeout 30
-        Invoke-Sqlcmd -ServerInstance $server -Database $db -AccessToken $token -InputFile '01_seed_data.sql' -ConnectionTimeout 30
+        Invoke-SqlFileWithRetry -Server $server -Database $db -AccessToken $token -InputFile '00_reset_demo.sql'
+        Invoke-SqlFileWithRetry -Server $server -Database $db -AccessToken $token -InputFile '01_seed_data.sql'
       displayName: Reset and seed with Invoke-Sqlcmd token auth
 
 - stage: IntroduceIssue
@@ -100,10 +131,41 @@ stages:
         if (-not (Get-Module -ListAvailable -Name SqlServer)) {
           Install-Module -Name SqlServer -Scope CurrentUser -Force -AllowClobber
         }
+
+        function Invoke-SqlFileWithRetry {
+          param(
+            [string]$Server,
+            [string]$Database,
+            [string]$AccessToken,
+            [string]$InputFile,
+            [int]$MaxAttempts = 5
+          )
+
+          for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+            try {
+              Invoke-Sqlcmd -ServerInstance $Server -Database $Database -AccessToken $AccessToken -InputFile $InputFile -ConnectionTimeout 30
+              Write-Host "Successfully applied $InputFile on attempt $attempt."
+              return
+            }
+            catch {
+              $msg = $_.Exception.Message
+              $isTransient = ($msg -match 'is not currently available') -or ($msg -match 'transport-level error') -or ($msg -match 'timeout')
+              if (-not $isTransient -or $attempt -eq $MaxAttempts) {
+                throw
+              }
+
+              $delaySeconds = [Math]::Min(60, 10 * $attempt)
+              Write-Host "Transient SQL error while applying $InputFile (attempt $attempt/$MaxAttempts): $msg"
+              Write-Host "Retrying in $delaySeconds seconds..."
+              Start-Sleep -Seconds $delaySeconds
+            }
+          }
+        }
+
         $server = '$(SQL-HOST)'
         $db = '$(DB-NAME)'
         $token = '$(AZURE_SQL_ACCESS_TOKEN)'
-        Invoke-Sqlcmd -ServerInstance $server -Database $db -AccessToken $token -InputFile "break_${{ parameters.demoScenario }}.sql" -ConnectionTimeout 30
+        Invoke-SqlFileWithRetry -Server $server -Database $db -AccessToken $token -InputFile "break_${{ parameters.demoScenario }}.sql"
       displayName: Apply defect script with Invoke-Sqlcmd token auth
 
 - stage: DQ_Gates
