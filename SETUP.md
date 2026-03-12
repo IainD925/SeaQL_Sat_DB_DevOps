@@ -8,8 +8,8 @@ Step-by-step instructions for configuring the Azure environment, Azure DevOps pr
 
 You need an Azure SQL Database (logical server + database) reachable from Azure DevOps hosted agents.
 
-1. In the Azure Portal, create (or reuse) an **Azure SQL Server** logical server.
-2. Create a database on that server (e.g., `dq-safety-harness-demo`).
+1. In the Azure Portal, create a **Azure SQL Server**.
+2. Create a database on that server (e.g., `db-data-contract-demo`).
 3. Under the SQL Server's **Networking** settings, ensure **Allow Azure services and resources to access this server** is enabled so hosted build agents can connect.
 
 Record the fully qualified server name (e.g., `your-server.database.windows.net`) and database name — these become the `SQL-HOST` and `DB-NAME` values used by the pipeline.
@@ -31,12 +31,12 @@ You will use this admin account in step 5 to create the contained database user 
 
 ## 3. Azure DevOps Service Connection
 
-The pipeline expects an Azure Resource Manager service connection named `sc-azure-demo`.
+The pipeline expects an Azure Resource Manager service connection named `sc-azure-data-contracts-demo`.
 
 1. In your Azure DevOps project, go to **Project Settings → Service connections**.
 2. Click **New service connection → Azure Resource Manager → Service principal (automatic)** (or manual if you have an existing App Registration).
 3. Select the subscription and resource group containing your SQL Server.
-4. Name the connection **`sc-azure-demo`** (or update `azureServiceConnection` in `azure-pipelines.yml` to match).
+4. Name the connection **`sc-azure-data-contracts-demo`** (or whatever you prefer - just remember to update `azureServiceConnection` in `azure-pipelines.yml` to align).
 5. Save.
 
 Note the **display name of the App Registration / Service Principal** created for this connection. You can find it by clicking **Manage Service Principal** on the service connection detail page — the name shown in the Entra ID App Registration is what you will use in the SQL `CREATE USER` statement below.
@@ -47,21 +47,17 @@ Note the **display name of the App Registration / Service Principal** created fo
 
 The pipeline uses `AzureKeyVault@2` directly in YAML and retrieves secrets at job runtime.
 
-### Create the Key Vault (if needed)
-
-1. In the Azure Portal, create a Key Vault (e.g., `kv-db-devops-safety-harness-demo`).
+1. In the Azure Portal, create a Key Vault (e.g. `kv-db-devops-harness-uks`).
 2. Add two secrets:
 
    | Secret Name | Value |
    |---|---|
    | `SQL-HOST` | `your-server.database.windows.net` |
-   | `DB-NAME` | `your-database-name` |
+   | `DB-NAME`  | `your-database-name` |
 
-3. Under **Access policies** (or RBAC, depending on your vault's permission model), grant the Azure DevOps service principal **Get** and **List** permissions on **Secrets**.
+3. Under **Access control (IAM)** grant the Azure DevOps service principal the role 'Key Vault Secrets User'.
 
-### Reference Key Vault in pipeline YAML
-
-The provided `azure-pipelines.yml` already includes:
+`azure-pipelines.yml` contains:
 
 ```yaml
 - task: AzureKeyVault@2
@@ -72,7 +68,7 @@ The provided `azure-pipelines.yml` already includes:
       RunAsPreJob: true
 ```
 
-`RunAsPreJob: true` ensures secrets are available to all subsequent tasks in the job.
+`RunAsPreJob: true` which ensures secrets are available to all subsequent tasks in the job.
 
 ### Optional multi-environment vault naming
 
@@ -82,22 +78,17 @@ For Dev/Test/Prod, use separate vaults and set `keyVaultName` per stage (for exa
 
 ## 5. Create the Service Principal as a Contained Database User
 
-This is the critical step that enables token authentication. The service principal behind `sc-azure-demo` must exist as a user in the target database.
+This is a critical step to enable token authentication. The service principal behind `sc-azure-data-contracts-demo` must exist as a user in the target database.
 
 ### Connect as the Entra ID admin
 
-Using SSMS, Azure Data Studio, or the Azure Portal Query Editor, connect to the **target database** (not `master`) as the Entra ID admin you configured in step 2.
-
-- In SSMS: choose **Azure Active Directory – Universal with MFA** authentication connected directly to the target database.
-- In the Portal Query Editor: sign in with the Entra admin account.
-
-### Create the user
+Using SSMS, Azure Data Studio, or the Azure Portal Query Editor, connect to the **target database** (not `master`) as the Entra ID admin configured in step 2.
 
 ```sql
 CREATE USER [<service-principal-display-name>] FROM EXTERNAL PROVIDER;
 ```
 
-Replace `<service-principal-display-name>` with the exact display name of the service principal from step 3 (e.g., `sc-azure-demo` or whatever the App Registration is named in Entra ID).
+Replace `<service-principal-display-name>` with the exact display name of the service principal from step 3 (e.g., `sc-azure-data-contracts-demo` or whatever the App Registration is named in Entra ID).
 
 > **Important:** Run this while connected to the **specific database**, not `master`. This creates a contained database user scoped to that database.
 
@@ -120,12 +111,17 @@ ALTER ROLE db_datareader ADD MEMBER [<service-principal-display-name>];
 ### Verify
 
 ```sql
-SELECT name, type_desc, authentication_type_desc
-FROM sys.database_principals
-WHERE name = '<service-principal-display-name>';
+SELECT 
+    USER_NAME(member_principal_id) AS MemberName,
+    USER_NAME(role_principal_id) AS Role,
+    dp.type_desc AS UserType
+FROM sys.database_role_members drm
+INNER JOIN sys.database_principals dp
+    ON drm.member_principal_id = dp.principal_id
+INNER JOIN sys.database_principals rp
+    ON drm.role_principal_id = rp.principal_id
+ORDER BY USER_NAME(member_principal_id) ASC;;
 ```
-
-Expected result: `type_desc = EXTERNAL_USER`, `authentication_type_desc = EXTERNAL`.
 
 ---
 
@@ -163,7 +159,7 @@ Azure SQL validates the token's `oid` / `appid` claim against the contained data
 | Soda scan exits with connection error | `AZURE_SQL_ACCESS_TOKEN` env var not passed or expired | Confirm the env mapping in the pipeline YAML; tokens expire after ~1 hour |
 | `ODBC Driver 18 for SQL Server` not found | Driver missing on build agent | The `windows-latest` hosted image includes this driver by default; if using a self-hosted agent, install the driver |
 | `pip install` fails for `pyodbc` | Missing C build tools on Linux agents | This pipeline uses `windows-latest`; if switching to Linux, install `unixodbc-dev` first |
-| `AzureKeyVault@2` cannot read secrets | Service connection identity is missing `get`/`list` on vault secrets | Grant Key Vault Secrets `Get` and `List` to the service principal used by `sc-azure-demo` |
+| `AzureKeyVault@2` cannot read secrets | Service connection identity is missing `get`/`list` on vault secrets | Grant Key Vault Secrets `Get` and `List` to the service principal used by `sc-azure-data-contracts-demo` |
 
 ---
 
