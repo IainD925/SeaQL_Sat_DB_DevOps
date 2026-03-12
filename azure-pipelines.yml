@@ -163,7 +163,8 @@ stages:
           default { $headline = "EXPECTED PASS: Baseline contract checks should all pass." }
         }
         Write-Host "Soda scenario headline: $headline"
-        soda scan -d dq_sql -c soda/configuration.yml soda/checks.${{ parameters.demoScenario }}.yml -o artifacts/soda_scan.json
+        # Capture Soda output for evidence while preserving CLI exit code.
+        soda scan -d dq_sql -c soda/configuration.yml soda/checks.${{ parameters.demoScenario }}.yml 2>&1 | Tee-Object -FilePath artifacts/soda_scan.log
         $code = $LASTEXITCODE
         "SodaExitCode=$code" | Out-File -FilePath artifacts/soda_exit_code.txt -Encoding utf8
         Write-Host "##vso[task.setvariable variable=SodaExitCode]$code"
@@ -177,6 +178,38 @@ stages:
         SQL_HOST: $(SQL-HOST)
         DB_NAME: $(DB-NAME)
         AZURE_SQL_ACCESS_TOKEN: $(AZURE_SQL_ACCESS_TOKEN)
+
+    - powershell: |
+        $logPath = 'artifacts/soda_scan.log'
+        $summaryPath = 'artifacts/soda_summary.txt'
+        $exitCode = "$(SodaExitCode)"
+        $scenario = "${{ parameters.demoScenario }}"
+
+        "Soda summary" | Out-File -FilePath $summaryPath -Encoding utf8
+        "scenario=$scenario" | Add-Content -Path $summaryPath
+        "exit_code=$exitCode" | Add-Content -Path $summaryPath
+        "generated_at=$(Get-Date -Format o)" | Add-Content -Path $summaryPath
+
+        if (-not (Test-Path -Path $logPath)) {
+          "note=soda_scan.log not found; no output to summarize" | Add-Content -Path $summaryPath
+          Write-Host "##vso[task.logissue type=warning]Soda summary created, but soda_scan.log was not found."
+          exit 0
+        }
+
+        $logLines = Get-Content -Path $logPath
+        $interesting = $logLines |
+          Where-Object { $_ -match '(?i)check|pass|fail|error|warning|summary|dataset' } |
+          Select-Object -Last 25
+
+        "" | Add-Content -Path $summaryPath
+        "highlights:" | Add-Content -Path $summaryPath
+        if ($interesting.Count -gt 0) {
+          $interesting | Add-Content -Path $summaryPath
+        } else {
+          "(No matching summary lines found; inspect soda_scan.log for full details.)" | Add-Content -Path $summaryPath
+        }
+      displayName: Create Soda summary evidence
+      condition: always()
 
     - powershell: |
         python ge/ge_validate_orders.py
@@ -196,7 +229,8 @@ stages:
 
     - powershell: |
         $expectedFiles = @(
-          'artifacts/soda_scan.json',
+          'artifacts/soda_scan.log',
+          'artifacts/soda_summary.txt',
           'artifacts/great_expectations_results.json',
           'artifacts/soda_exit_code.txt',
           'artifacts/gx_exit_code.txt',

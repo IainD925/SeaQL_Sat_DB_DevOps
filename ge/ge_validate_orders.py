@@ -197,9 +197,25 @@ def main():
 
     except KeyError as exc:
         print(f"Missing required environment variable: {exc}")
+        error_report = {
+            "scenario": scenario,
+            "success": False,
+            "error_type": "missing_environment_variable",
+            "error": str(exc),
+        }
+        with open(artifacts_dir / "great_expectations_results.json", "w", encoding="utf-8") as f:
+            json.dump(error_report, f, indent=2, default=str)
         return 2
     except Exception as exc:
         print(f"Great Expectations validation error: {exc}")
+        error_report = {
+            "scenario": scenario,
+            "success": False,
+            "error_type": "runtime_exception",
+            "error": str(exc),
+        }
+        with open(artifacts_dir / "great_expectations_results.json", "w", encoding="utf-8") as f:
+            json.dump(error_report, f, indent=2, default=str)
         return 3
 
 
