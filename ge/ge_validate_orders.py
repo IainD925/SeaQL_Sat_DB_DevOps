@@ -2,6 +2,7 @@ import json
 import os
 import struct
 import sys
+from urllib.parse import quote_plus
 from pathlib import Path
 
 import great_expectations as gx
@@ -39,16 +40,14 @@ def _build_engine():
         token_bytes = token.encode("utf-16-le")
         token_struct = struct.pack(f"<I{len(token_bytes)}s", len(token_bytes), token_bytes)
 
-        url = URL.create(
-            "mssql+pyodbc",
-            host=host,
-            database=db,
-            query={
-                "driver": driver,
-                "Encrypt": "yes",
-                "TrustServerCertificate": "no",
-            },
+        odbc_conn_str = (
+            f"DRIVER={{{driver}}};"
+            f"SERVER=tcp:{host},1433;"
+            f"DATABASE={db};"
+            "Encrypt=yes;"
+            "TrustServerCertificate=no;"
         )
+        url = f"mssql+pyodbc:///?odbc_connect={quote_plus(odbc_conn_str)}"
         return create_engine(url, connect_args={"attrs_before": {1256: token_struct}})
 
     return create_engine(_build_connection_string())

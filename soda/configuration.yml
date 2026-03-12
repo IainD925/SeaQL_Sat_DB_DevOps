@@ -1,7 +1,7 @@
 data_source dq_sql:
   type: sqlserver
   connection:
-    server: ${SQL_HOST}
+    host: ${SQL_HOST}
     database: ${DB_NAME}
     access_token: ${AZURE_SQL_ACCESS_TOKEN}
     encrypt: true
