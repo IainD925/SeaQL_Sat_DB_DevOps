@@ -2,7 +2,9 @@ data_source dq_sql:
   type: sqlserver
   connection:
     host: ${SQL_HOST}
+    port: 1433
     database: ${DB_NAME}
-    access_token: ${AZURE_SQL_ACCESS_TOKEN}
+    driver: ODBC Driver 18 for SQL Server
+    authentication: cli
     encrypt: true
     trust_server_certificate: false

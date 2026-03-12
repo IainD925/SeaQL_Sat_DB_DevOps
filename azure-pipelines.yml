@@ -154,25 +154,30 @@ stages:
           if (-not $token) { throw 'Failed to acquire Azure SQL access token.' }
           Write-Host "##vso[task.setvariable variable=AZURE_SQL_ACCESS_TOKEN;issecret=true]$token"
 
-    - powershell: |
-        $scenario = "${{ parameters.demoScenario }}"
-        switch ($scenario) {
-          "duplicates" { $headline = "EXPECTED FAILURE: Duplicate logical key detected (order_id must be unique)." }
-          "reference" { $headline = "EXPECTED FAILURE: Broken reference detected (orders without matching customers)." }
-          "schema" { $headline = "EXPECTED FAILURE: Schema drift detected (missing required column order_total)." }
-          default { $headline = "EXPECTED PASS: Baseline contract checks should all pass." }
-        }
-        Write-Host "Soda scenario headline: $headline"
-        # Capture Soda output for evidence while preserving CLI exit code.
-        soda scan -d dq_sql -c soda/configuration.yml soda/checks.${{ parameters.demoScenario }}.yml 2>&1 | Tee-Object -FilePath artifacts/soda_scan.log
-        $code = $LASTEXITCODE
-        "SodaExitCode=$code" | Out-File -FilePath artifacts/soda_exit_code.txt -Encoding utf8
-        Write-Host "##vso[task.setvariable variable=SodaExitCode]$code"
-        if ($code -ne 0) {
-          Write-Host "##vso[task.logissue type=warning]Soda contract checks failed."
-        }
-        exit 0
+    - task: AzureCLI@2
       displayName: Run Soda contract gate
+      inputs:
+        azureSubscription: '$(azureServiceConnection)'
+        scriptType: pscore
+        scriptLocation: inlineScript
+        inlineScript: |
+          $scenario = "${{ parameters.demoScenario }}"
+          switch ($scenario) {
+            "duplicates" { $headline = "EXPECTED FAILURE: Duplicate logical key detected (order_id must be unique)." }
+            "reference" { $headline = "EXPECTED FAILURE: Broken reference detected (orders without matching customers)." }
+            "schema" { $headline = "EXPECTED FAILURE: Schema drift detected (missing required column order_total)." }
+            default { $headline = "EXPECTED PASS: Baseline contract checks should all pass." }
+          }
+          Write-Host "Soda scenario headline: $headline"
+          # Capture Soda output for evidence while preserving CLI exit code.
+          soda scan -d dq_sql -c soda/configuration.yml soda/checks.${{ parameters.demoScenario }}.yml 2>&1 | Tee-Object -FilePath artifacts/soda_scan.log
+          $code = $LASTEXITCODE
+          "SodaExitCode=$code" | Out-File -FilePath artifacts/soda_exit_code.txt -Encoding utf8
+          Write-Host "##vso[task.setvariable variable=SodaExitCode]$code"
+          if ($code -ne 0) {
+            Write-Host "##vso[task.logissue type=warning]Soda contract checks failed."
+          }
+          exit 0
       env:
         DEMO_SCENARIO: ${{ parameters.demoScenario }}
         SQL_HOST: $(SQL-HOST)
