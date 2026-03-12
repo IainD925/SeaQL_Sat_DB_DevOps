@@ -7,7 +7,7 @@ parameters:
 - name: demoScenario
   displayName: Demo scenario
   type: string
-  default: duplicates
+  default: baseline
   values:
   - baseline
   - duplicates
