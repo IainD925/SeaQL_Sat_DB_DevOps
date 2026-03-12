@@ -3,7 +3,7 @@ data_source dq_sql:
   host: ${SQL_HOST}
   port: 1433
   database: ${DB_NAME}
-  driver: ODBC Driver 18 for SQL Server
+  driver: ${SODA_SQL_DRIVER}
   authentication: cli
   encrypt: true
   trust_server_certificate: false

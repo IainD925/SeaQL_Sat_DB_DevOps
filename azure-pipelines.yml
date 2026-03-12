@@ -224,6 +224,28 @@ stages:
         scriptLocation: inlineScript
         inlineScript: |
           $scenario = "${{ parameters.demoScenario }}"
+          $drivers = @()
+          try {
+            $driverOutput = python -c "import pyodbc, json; print(json.dumps(pyodbc.drivers()))"
+            if ($driverOutput) { $drivers = ConvertFrom-Json $driverOutput }
+          }
+          catch {
+            Write-Host "##vso[task.logissue type=warning]Unable to enumerate ODBC drivers via pyodbc: $($_.Exception.Message)"
+          }
+
+          if ($drivers -contains 'ODBC Driver 18 for SQL Server') {
+            $sodaDriver = 'ODBC Driver 18 for SQL Server'
+          }
+          elseif ($drivers -contains 'ODBC Driver 17 for SQL Server') {
+            $sodaDriver = 'ODBC Driver 17 for SQL Server'
+          }
+          else {
+            throw "No supported SQL Server ODBC driver found for Soda. Installed drivers: $($drivers -join ', ')"
+          }
+
+          Write-Host "Soda will use ODBC driver: $sodaDriver"
+          Write-Host "##vso[task.setvariable variable=SODA_SQL_DRIVER]$sodaDriver"
+
           switch ($scenario) {
             "duplicates" { $headline = "EXPECTED FAILURE: Duplicate logical key detected (order_id must be unique)." }
             "reference" { $headline = "EXPECTED FAILURE: Broken reference detected (orders without matching customers)." }
@@ -244,6 +266,7 @@ stages:
         DEMO_SCENARIO: ${{ parameters.demoScenario }}
         SQL_HOST: $(SQL-HOST)
         DB_NAME: $(DB-NAME)
+        SODA_SQL_DRIVER: $(SODA_SQL_DRIVER)
         AZURE_SQL_ACCESS_TOKEN: $(AZURE_SQL_ACCESS_TOKEN)
 
     - powershell: |
