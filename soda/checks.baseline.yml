@@ -4,8 +4,6 @@ checks for dbo.orders:
   - duplicate_count(order_id) = 0
   - missing_count(order_total) = 0
   - min(order_total) >= 0
-
-checks for dbo.orders:
   - failed rows:
       name: no_orphan_customers
       fail query: |
@@ -13,8 +11,6 @@ checks for dbo.orders:
         FROM dbo.orders o
         LEFT JOIN dbo.customers c ON c.customer_id = o.customer_id
         WHERE c.customer_id IS NULL
-
-checks for dbo.orders:
   - failed rows:
       name: ship_after_order
       fail query: |

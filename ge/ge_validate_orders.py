@@ -7,6 +7,7 @@ from pathlib import Path
 
 import great_expectations as gx
 import pandas as pd
+import pyodbc
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 
@@ -36,7 +37,20 @@ def _build_engine():
     if token:
         host = os.environ["SQL_HOST"]
         db = os.environ["DB_NAME"]
-        driver = os.environ.get("SQL_ODBC_DRIVER", "ODBC Driver 18 for SQL Server")
+        configured_driver = os.environ.get("SQL_ODBC_DRIVER", "").strip()
+        if configured_driver:
+            driver = configured_driver
+        else:
+            installed = set(pyodbc.drivers())
+            if "ODBC Driver 18 for SQL Server" in installed:
+                driver = "ODBC Driver 18 for SQL Server"
+            elif "ODBC Driver 17 for SQL Server" in installed:
+                driver = "ODBC Driver 17 for SQL Server"
+            else:
+                raise RuntimeError(
+                    "No supported SQL Server ODBC driver found. "
+                    f"Installed drivers: {sorted(installed)}"
+                )
         token_bytes = token.encode("utf-16-le")
         token_struct = struct.pack(f"<I{len(token_bytes)}s", len(token_bytes), token_bytes)
 
