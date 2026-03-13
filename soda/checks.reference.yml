@@ -1,4 +1,4 @@
-checks for dbo.orders:
+checks for orders:
   - failed rows:
       name: no_orphan_customers
       fail query: |

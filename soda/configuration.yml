@@ -3,6 +3,7 @@ data_source dq_sql:
   host: ${SQL_HOST}
   port: 1433
   database: ${DB_NAME}
+  schema: dbo
   driver: ${SODA_SQL_DRIVER}
   authentication: cli
   encrypt: true

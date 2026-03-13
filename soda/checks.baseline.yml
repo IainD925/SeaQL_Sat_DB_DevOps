@@ -1,4 +1,4 @@
-checks for dbo.orders:
+checks for orders:
   - row_count > 0
   - missing_count(order_id) = 0
   - duplicate_count(order_id) = 0

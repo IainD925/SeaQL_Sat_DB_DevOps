@@ -1,4 +1,4 @@
-checks for dbo.orders:
+checks for orders:
   - schema:
       fail:
         when required column missing:

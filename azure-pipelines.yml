@@ -276,9 +276,22 @@ stages:
         $exitCode = "$(SodaExitCode)"
         $scenario = "${{ parameters.demoScenario }}"
 
+        switch ($scenario) {
+          "duplicates" { $headline = "EXPECTED FAILURE: Duplicate logical key detected (order_id must be unique)." }
+          "reference" { $headline = "EXPECTED FAILURE: Broken reference detected (orders without matching customers)." }
+          "schema" { $headline = "EXPECTED FAILURE: Schema drift detected (missing required column order_total)." }
+          default { $headline = "EXPECTED PASS: Baseline contract checks should all pass." }
+        }
+
         "Soda summary" | Out-File -FilePath $summaryPath -Encoding utf8
         "scenario=$scenario" | Add-Content -Path $summaryPath
+        "headline=$headline" | Add-Content -Path $summaryPath
         "exit_code=$exitCode" | Add-Content -Path $summaryPath
+        if ($exitCode -eq '0') {
+          'success=true' | Add-Content -Path $summaryPath
+        } else {
+          'success=false' | Add-Content -Path $summaryPath
+        }
         "generated_at=$(Get-Date -Format o)" | Add-Content -Path $summaryPath
 
         if (-not (Test-Path -Path $logPath)) {
@@ -289,7 +302,7 @@ stages:
 
         $logLines = Get-Content -Path $logPath
         $interesting = $logLines |
-          Where-Object { $_ -match '(?i)check|pass|fail|error|warning|summary|dataset' } |
+          Where-Object { $_ -match '(?i)check|pass|fail|error|warning|summary|dataset|not evaluated|required column' } |
           Select-Object -Last 25
 
         "" | Add-Content -Path $summaryPath
@@ -323,6 +336,7 @@ stages:
           'artifacts/soda_scan.log',
           'artifacts/soda_summary.txt',
           'artifacts/great_expectations_results.json',
+          'artifacts/great_expectations_summary.txt',
           'artifacts/soda_exit_code.txt',
           'artifacts/gx_exit_code.txt',
           'artifacts/pipeline_diagnostics.txt'

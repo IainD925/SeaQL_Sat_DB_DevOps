@@ -9,13 +9,81 @@ import great_expectations as gx
 import pandas as pd
 import pyodbc
 from sqlalchemy import create_engine
-from sqlalchemy.engine import URL
 
 
 def _result_success(result):
     if isinstance(result, dict):
         return bool(result.get("success", False))
     return bool(getattr(result, "success", False))
+
+
+def _normalize_result(result):
+    if hasattr(result, "to_json_dict"):
+        return _normalize_result(result.to_json_dict())
+    if isinstance(result, dict):
+        return {key: _normalize_result(value) for key, value in result.items()}
+    if isinstance(result, list):
+        return [_normalize_result(value) for value in result]
+    if isinstance(result, tuple):
+        return [_normalize_result(value) for value in result]
+    if isinstance(result, (str, int, float, bool)) or result is None:
+        return result
+    return str(result)
+
+
+def _summarize_result(result):
+    expectation_config = result.get("expectation_config", {})
+    expectation_type = expectation_config.get("expectation_type", "unknown_expectation")
+    kwargs = expectation_config.get("kwargs", {})
+    result_payload = result.get("result", {})
+    details = []
+
+    if not result.get("success", False) and expectation_type == "expect_column_to_exist":
+        column = kwargs.get("column")
+        if column:
+            details.append(f"missing_column={column}")
+
+    if "observed_value" in result_payload:
+        details.append(f"observed_value={result_payload['observed_value']}")
+    if "unexpected_count" in result_payload:
+        details.append(f"unexpected_count={result_payload['unexpected_count']}")
+    if "missing_count" in result_payload:
+        details.append(f"missing_count={result_payload['missing_count']}")
+
+    partial_unexpected = result_payload.get("partial_unexpected_list")
+    if partial_unexpected:
+        details.append(f"unexpected_samples={partial_unexpected}")
+
+    return ", ".join(details) if details else "no additional details"
+
+
+def _write_summary(artifacts_dir, scenario, headline, success, checks, error_type=None, error=None):
+    summary_lines = [
+        "Great Expectations summary",
+        f"scenario={scenario}",
+        f"headline={headline}",
+        f"success={str(success).lower()}",
+        f"generated_at={pd.Timestamp.utcnow().isoformat()}",
+    ]
+
+    if error_type:
+        summary_lines.append(f"error_type={error_type}")
+    if error:
+        summary_lines.append(f"error={error}")
+
+    summary_lines.append("")
+    summary_lines.append("checks:")
+    if checks:
+        for check in checks:
+            outcome = "PASSED" if check["success"] else "FAILED"
+            summary_lines.append(f"- {check['name']}: {outcome} ({check['summary']})")
+    else:
+        summary_lines.append("- No checks executed.")
+
+    (artifacts_dir / "great_expectations_summary.txt").write_text(
+        "\n".join(summary_lines) + "\n",
+        encoding="utf-8",
+    )
 
 
 def _build_connection_string():
@@ -182,24 +250,39 @@ def main():
                 },
             ]
 
-        success = all(_result_success(item["result"]) for item in checks)
+        normalized_checks = []
+        for item in checks:
+            normalized_result = _normalize_result(item["result"])
+            normalized_checks.append(
+                {
+                    "name": item["name"],
+                    "success": _result_success(item["result"]),
+                    "summary": _summarize_result(normalized_result),
+                    "result": normalized_result,
+                }
+            )
+
+        success = all(check["success"] for check in normalized_checks)
 
         report = {
             "scenario": scenario,
             "headline": headline,
             "success": success,
-            "checks": [
-                {
-                    "name": item["name"],
-                    "success": _result_success(item["result"]),
-                    "result": item["result"],
-                }
-                for item in checks
-            ],
+            "check_count": len(normalized_checks),
+            "passed_checks": sum(1 for check in normalized_checks if check["success"]),
+            "failed_checks": sum(1 for check in normalized_checks if not check["success"]),
+            "checks": normalized_checks,
         }
 
         with open(artifacts_dir / "great_expectations_results.json", "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2, default=str)
+
+        _write_summary(artifacts_dir, scenario, headline, success, normalized_checks)
+
+        print(f"Great Expectations overall result: {'PASSED' if success else 'FAILED'}")
+        for check in normalized_checks:
+            outcome = "PASSED" if check["success"] else "FAILED"
+            print(f" - {check['name']}: {outcome} ({check['summary']})")
 
         if not success:
             print("Great Expectations checks failed.")
@@ -212,23 +295,43 @@ def main():
         print(f"Missing required environment variable: {exc}")
         error_report = {
             "scenario": scenario,
+            "headline": f"Unable to run Great Expectations for scenario '{scenario}'.",
             "success": False,
             "error_type": "missing_environment_variable",
             "error": str(exc),
         }
         with open(artifacts_dir / "great_expectations_results.json", "w", encoding="utf-8") as f:
             json.dump(error_report, f, indent=2, default=str)
+        _write_summary(
+            artifacts_dir,
+            scenario,
+            error_report["headline"],
+            False,
+            [],
+            error_type=error_report["error_type"],
+            error=error_report["error"],
+        )
         return 2
     except Exception as exc:
         print(f"Great Expectations validation error: {exc}")
         error_report = {
             "scenario": scenario,
+            "headline": f"Great Expectations validation error for scenario '{scenario}'.",
             "success": False,
             "error_type": "runtime_exception",
             "error": str(exc),
         }
         with open(artifacts_dir / "great_expectations_results.json", "w", encoding="utf-8") as f:
             json.dump(error_report, f, indent=2, default=str)
+        _write_summary(
+            artifacts_dir,
+            scenario,
+            error_report["headline"],
+            False,
+            [],
+            error_type=error_report["error_type"],
+            error=error_report["error"],
+        )
         return 3
 
 

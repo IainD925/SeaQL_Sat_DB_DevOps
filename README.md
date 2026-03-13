@@ -76,8 +76,13 @@ The `DQ_Gates` stage installs dependencies from `requirements.txt`, runs both va
 
 Expected evidence includes:
 
-- `artifacts/soda_scan.json`
+- `artifacts/soda_scan.log`
+- `artifacts/soda_summary.txt`
 - `artifacts/great_expectations_results.json`
+- `artifacts/great_expectations_summary.txt`
+- `artifacts/soda_exit_code.txt`
+- `artifacts/gx_exit_code.txt`
+- `artifacts/pipeline_diagnostics.txt`
 
 ## Running the demo
 

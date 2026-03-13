@@ -1,2 +1,2 @@
-checks for dbo.orders:
+checks for orders:
   - duplicate_count(order_id) = 0
