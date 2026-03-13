@@ -200,16 +200,8 @@ stages:
       inputs:
         versionSpec: '$(pythonVersion)'
 
-    - task: Cache@2
-      displayName: Restore pip cache
-      inputs:
-        key: 'python | "$(Agent.OS)" | requirements.txt'
-        restoreKeys: |
-          python | "$(Agent.OS)"
-        path: '$(Pipeline.Workspace)/.pip'
-
     - powershell: |
-        python -m pip install --quiet --disable-pip-version-check --progress-bar off --cache-dir "$(Pipeline.Workspace)\.pip" -r requirements.txt
+        python -m pip install --quiet --disable-pip-version-check --progress-bar off -r requirements.txt
         if ($LASTEXITCODE -ne 0) {
           throw 'Failed to install Python dependencies.'
         }
