@@ -1,0 +1,32 @@
+1a) SODA Sucessful pipeline run:
+---
+
+---
+1b) GE Sucessful pipeline run:
+---
+
+---
+2a) SODA Fail on duplicates
+---
+
+---
+2b) GE Fail on duplicates
+---
+
+---
+3a) SODA Fail on reference
+---
+
+---
+3a) GE Fail on reference
+---
+
+---
+4a) SODA Fail on schema drift
+---
+
+---
+4b) GE Fail on schema drift
+---
+
+---
