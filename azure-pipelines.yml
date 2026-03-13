@@ -200,9 +200,21 @@ stages:
       inputs:
         versionSpec: '$(pythonVersion)'
 
+    - task: Cache@2
+      displayName: Restore pip cache
+      inputs:
+        key: 'python | "$(Agent.OS)" | requirements.txt'
+        restoreKeys: |
+          python | "$(Agent.OS)"
+        path: '$(Pipeline.Workspace)/.pip'
+
     - powershell: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+        python -m pip install --quiet --disable-pip-version-check --progress-bar off --cache-dir "$(Pipeline.Workspace)\.pip" -r requirements.txt
+        if ($LASTEXITCODE -ne 0) {
+          throw 'Failed to install Python dependencies.'
+        }
+
+        python -c "import importlib.metadata as md; packages=['great-expectations','pandas','pyodbc','soda-core','soda-core-sqlserver']; [print(f'{pkg}=={md.version(pkg)}') for pkg in packages]"
       displayName: Install Python dependencies
 
     - task: AzureCLI@2
