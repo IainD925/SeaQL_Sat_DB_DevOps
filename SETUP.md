@@ -120,7 +120,7 @@ INNER JOIN sys.database_principals dp
     ON drm.member_principal_id = dp.principal_id
 INNER JOIN sys.database_principals rp
     ON drm.role_principal_id = rp.principal_id
-ORDER BY USER_NAME(member_principal_id) ASC;;
+ORDER BY USER_NAME(member_principal_id) ASC;
 ```
 
 ---

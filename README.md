@@ -56,19 +56,16 @@ For presentation clarity, the gate logic is scenario-aware so each non-baseline 
 
 ## Prerequisites
 
-Before running the demo pipeline, configure:
+Before running the demo pipeline you need:
 
-1. Azure DevOps service connection named in `azure-pipelines.yml` (`sc-azure-demo` by default).
-2. Key Vault named in `azure-pipelines.yml` (`kv-db-devops-safety-harness-demo` by default).
-3. Secrets expected by the pipeline:
-	- `SQL-HOST`
-	- `DB-NAME`
-4. An Azure SQL Database reachable from the hosted agent.
+- An **Azure SQL Database** reachable from Azure DevOps hosted agents.
+- An **Azure DevOps service connection** (`sc-azure-data-contracts-demo` by default).
+- An **Azure Key Vault** (`kv-db-devops-harness-uks` by default) containing `SQL-HOST` and `DB-NAME` secrets.
+- The service principal behind the service connection created as a **contained database user** with appropriate permissions.
 
-5. Ensure the Azure DevOps service principal exists as an AAD user in the target database with the required permissions.
-This supports token authentication in which the pipeline acquires a short-lived Azure SQL access token at runtime with Azure CLI and uses that token for SQL script execution, Soda scans, and Great Expectations checks.
+The pipeline uses Entra ID token authentication — no SQL passwords are stored. It acquires a short-lived Azure SQL access token at runtime via Azure CLI and uses that token for SQL script execution, Soda scans, and Great Expectations checks.
 
-The pipeline also retrieves only `SQL-HOST` and `DB-NAME` directly from Key Vault at runtime using `AzureKeyVault@2` with `RunAsPreJob: true`, which keeps secret usage explicit in YAML and avoids variable-group indirection.
+> **Full setup walkthrough:** See [SETUP.md](SETUP.md) for step-by-step instructions covering Azure SQL, Entra ID, Key Vault, service connection, and database user configuration.
 
 ## Validation assets and evidence
 
