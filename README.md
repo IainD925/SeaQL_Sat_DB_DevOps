@@ -2,7 +2,7 @@
 
 This repository contains a practical demo used in the presentation:
 
-    **Database DevOps Safety Harness: Automating Data Quality Gates with Great Expectations and Soda**
+    Database DevOps Safety Harness: Automating Data Quality Gates with Great Expectations and Soda
 
 **Goal**: demonstrate data quality checks as first-class deployment tests for Azure SQL Database deployments in Azure DevOps.
 
