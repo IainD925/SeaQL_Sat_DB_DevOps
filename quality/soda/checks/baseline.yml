@@ -4,7 +4,6 @@ checks for orders:
   - duplicate_count(order_id) = 0
   - missing_count(order_total) = 0
   - min(order_total) >= 0
-  # Data contract: no_negative_price (sql_assertion equivalent)
   - failed rows:
       name: no_negative_price
       fail query: |
@@ -24,3 +23,7 @@ checks for orders:
         SELECT *
         FROM dbo.orders
         WHERE ship_date < order_date
+  - schema:
+      fail:
+        when required column missing:
+          - order_total

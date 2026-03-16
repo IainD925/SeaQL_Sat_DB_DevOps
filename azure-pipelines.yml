@@ -341,6 +341,7 @@ stages:
           'artifacts/soda_summary.txt',
           'artifacts/great_expectations_results.json',
           'artifacts/great_expectations_summary.txt',
+          'artifacts/great_expectations_data_docs.html',
           'artifacts/soda_exit_code.txt',
           'artifacts/gx_exit_code.txt',
           'artifacts/pipeline_diagnostics.txt'

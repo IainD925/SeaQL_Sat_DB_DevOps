@@ -1,0 +1,7 @@
+checks for orders:
+  - failed rows:
+      name: no_negative_price
+      fail query: |
+        SELECT order_id
+        FROM dbo.orders
+        WHERE price < 0

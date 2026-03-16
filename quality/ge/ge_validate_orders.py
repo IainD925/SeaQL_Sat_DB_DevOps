@@ -3,6 +3,7 @@ import os
 import struct
 import sys
 from contextlib import closing
+from html import escape
 from pathlib import Path
 
 import great_expectations as gx
@@ -83,6 +84,126 @@ def _write_summary(artifacts_dir, scenario, headline, success, checks, error_typ
         "\n".join(summary_lines) + "\n",
         encoding="utf-8",
     )
+
+
+def _write_data_docs_html(artifacts_dir, report):
+    checks = report.get("checks", [])
+    status = "PASSED" if report.get("success", False) else "FAILED"
+    status_class = "passed" if report.get("success", False) else "failed"
+    error_type = report.get("error_type")
+    error = report.get("error")
+
+    rows = []
+    for check in checks:
+        result = check.get("result", {})
+        expectation_config = result.get("expectation_config", {})
+        expectation_type = expectation_config.get("expectation_type", "unknown_expectation")
+        kwargs = expectation_config.get("kwargs", {})
+        check_status = "PASSED" if check.get("success", False) else "FAILED"
+        check_class = "passed" if check.get("success", False) else "failed"
+        rows.append(
+            """
+            <tr>
+                <td>{name}</td>
+                <td><span class=\"badge {check_class}\">{check_status}</span></td>
+                <td>{expectation_type}</td>
+                <td><code>{kwargs}</code></td>
+                <td>{summary}</td>
+            </tr>
+            """.format(
+                name=escape(check.get("name", "unknown_check")),
+                check_class=check_class,
+                check_status=check_status,
+                expectation_type=escape(expectation_type),
+                kwargs=escape(json.dumps(kwargs, default=str, sort_keys=True)),
+                summary=escape(check.get("summary", "no additional details")),
+            )
+        )
+
+    checks_table = (
+        """
+        <table>
+            <thead>
+                <tr>
+                    <th>Check</th>
+                    <th>Status</th>
+                    <th>Expectation</th>
+                    <th>Arguments</th>
+                    <th>Summary</th>
+                </tr>
+            </thead>
+            <tbody>
+                {rows}
+            </tbody>
+        </table>
+        """.format(rows="\n".join(rows))
+        if rows
+        else "<p>No checks executed.</p>"
+    )
+
+    error_block = ""
+    if error_type or error:
+        error_block = (
+            "<section><h2>Error</h2><p><strong>Type:</strong> {error_type}</p><p><strong>Message:</strong> {error}</p></section>".format(
+                error_type=escape(error_type or "unknown"),
+                error=escape(error or "No error message available."),
+            )
+        )
+
+    html = """
+<!DOCTYPE html>
+<html lang=\"en\">
+<head>
+    <meta charset=\"utf-8\">
+    <title>Great Expectations Data Docs</title>
+    <style>
+        body {{ font-family: Segoe UI, Arial, sans-serif; margin: 32px; color: #1f2937; background: #f8fafc; }}
+        h1, h2 {{ margin-bottom: 8px; }}
+        .meta {{ color: #475569; margin-bottom: 24px; }}
+        .banner {{ padding: 16px 20px; border-radius: 10px; color: white; font-weight: 600; display: inline-block; margin-bottom: 24px; }}
+        .banner.passed {{ background: #15803d; }}
+        .banner.failed {{ background: #b91c1c; }}
+        .summary {{ display: flex; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }}
+        .card {{ background: white; border-radius: 10px; padding: 16px 20px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); min-width: 160px; }}
+        table {{ width: 100%; border-collapse: collapse; background: white; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }}
+        th, td {{ text-align: left; padding: 12px 14px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }}
+        th {{ background: #e2e8f0; }}
+        .badge {{ display: inline-block; padding: 4px 10px; border-radius: 999px; color: white; font-size: 12px; font-weight: 700; }}
+        .badge.passed {{ background: #15803d; }}
+        .badge.failed {{ background: #b91c1c; }}
+        code {{ font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-word; }}
+    </style>
+</head>
+<body>
+    <h1>Great Expectations Data Docs</h1>
+    <p class=\"meta\">Scenario: {scenario}<br>Headline: {headline}<br>Generated at: {generated_at}</p>
+    <div class=\"banner {status_class}\">Overall result: {status}</div>
+    <div class=\"summary\">
+        <div class=\"card\"><strong>Checks</strong><br>{check_count}</div>
+        <div class=\"card\"><strong>Passed</strong><br>{passed_checks}</div>
+        <div class=\"card\"><strong>Failed</strong><br>{failed_checks}</div>
+    </div>
+    {error_block}
+    <section>
+        <h2>Validation Results</h2>
+        {checks_table}
+    </section>
+</body>
+</html>
+""".format(
+        scenario=escape(report.get("scenario", "unknown")),
+        headline=escape(report.get("headline", "")),
+        generated_at=escape(pd.Timestamp.utcnow().isoformat()),
+        status_class=status_class,
+        status=status,
+        check_count=report.get("check_count", len(checks)),
+        passed_checks=report.get("passed_checks", sum(1 for check in checks if check.get("success", False))),
+        failed_checks=report.get("failed_checks", sum(1 for check in checks if not check.get("success", False))),
+        error_block=error_block,
+        checks_table=checks_table,
+    )
+
+    (artifacts_dir / "great_expectations_data_docs.html").write_text(html, encoding="utf-8")
 
 
 def _build_connection_string():
@@ -287,6 +408,7 @@ def main():
             json.dump(report, f, indent=2, default=str)
 
         _write_summary(artifacts_dir, scenario, headline, success, normalized_checks)
+        _write_data_docs_html(artifacts_dir, report)
 
         print(f"Great Expectations overall result: {'PASSED' if success else 'FAILED'}")
         for check in normalized_checks:
@@ -320,6 +442,7 @@ def main():
             error_type=error_report["error_type"],
             error=error_report["error"],
         )
+        _write_data_docs_html(artifacts_dir, error_report)
         return 2
     except Exception as exc:
         print(f"Great Expectations validation error: {exc}")
@@ -341,6 +464,7 @@ def main():
             error_type=error_report["error_type"],
             error=error_report["error"],
         )
+        _write_data_docs_html(artifacts_dir, error_report)
         return 3
 
 

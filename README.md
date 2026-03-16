@@ -68,6 +68,7 @@ Expected evidence includes:
 - `artifacts/soda_summary.txt`
 - `artifacts/great_expectations_results.json`
 - `artifacts/great_expectations_summary.txt`
+- `artifacts/great_expectations_data_docs.html`
 - `artifacts/soda_exit_code.txt`
 - `artifacts/gx_exit_code.txt`
 - `artifacts/pipeline_diagnostics.txt`
@@ -94,10 +95,9 @@ Expected evidence includes:
 - `quality/soda/checks/schema.yml`: Soda schema drift check suite.
 - `quality/soda/checks/duplicates.yml`: Soda duplicate key check suite.
 - `quality/soda/checks/reference.yml`: Soda referential integrity check suite.
-- `quality/soda/checks/orders_contract.yml`: Soda implementation of the `orders_contract` data contract (slide example).
+- `quality/soda/checks/orders.yml`: Soda implementation derived from the `orders` data contract (slide example).
 - `quality/ge/ge_validate_orders.py`: Great Expectations gate with scenario-specific checks and JSON report output.
 - `docs/log_review.txt`: Log capture template for recording pipeline run evidence.
-- `docs/improvements/presentation-review.md`: Working notes and slide review actions.
 
 ## Audience outcomes
 
