@@ -1,0 +1,13 @@
+# Data contract: orders_contract (v1)
+# Equivalent of the sql_assertion defined in the contract:
+#   expectations:
+#     - name: no_negative_price
+#       type: sql_assertion
+#       sql: SELECT COUNT(order_id) AS failures FROM dbo.orders WHERE price < 0
+checks for orders:
+  - failed rows:
+      name: no_negative_price
+      fail query: |
+        SELECT order_id
+        FROM dbo.orders
+        WHERE price < 0

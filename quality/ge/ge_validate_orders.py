@@ -242,6 +242,13 @@ def main():
                             "order_total", min_value=0
                         ),
                     },
+                    # Data contract: no_negative_price (mirrors sql_assertion in orders_contract)
+                    {
+                        "name": "price_non_negative",
+                        "result": ge_orders.expect_column_values_to_be_between(
+                            "price", min_value=0
+                        ),
+                    },
                     {
                         "name": "ship_date_not_before_order_date",
                         "result": ge_bad_dates.expect_table_row_count_to_equal(0),

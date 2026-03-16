@@ -142,8 +142,8 @@ Understanding the flow helps with troubleshooting:
 2. Azure returns a short-lived OAuth access token scoped to Azure SQL.
 3. The token is stored as a secret pipeline variable (`AZURE_SQL_ACCESS_TOKEN`).
 4. **SQL scripts** — `Invoke-Sqlcmd -AccessToken $token` passes the token directly to the SqlServer PowerShell module.
-5. **Soda** — `soda/configuration.yml` reads the token from the `AZURE_SQL_ACCESS_TOKEN` environment variable via `${AZURE_SQL_ACCESS_TOKEN}`.
-6. **Great Expectations** — `ge/ge_validate_orders.py` encodes the token into the ODBC `attrs_before` connection attribute expected by `pyodbc` / `SQLAlchemy`.
+5. **Soda** — `quality/soda/configuration.yml` reads the token from the `AZURE_SQL_ACCESS_TOKEN` environment variable via `${AZURE_SQL_ACCESS_TOKEN}`.
+6. **Great Expectations** — `quality/ge/ge_validate_orders.py` encodes the token into the ODBC `attrs_before` connection attribute expected by `pyodbc` / `SQLAlchemy`.
 
 Azure SQL validates the token's `oid` / `appid` claim against the contained database user created in step 5. If the user does not exist — or the display name does not match — the connection is rejected with a login failure.
 

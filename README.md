@@ -17,19 +17,22 @@ Database releases can pass migration steps and still fail in production because 
 
 ## What is in this repo
 
-- `00_reset_demo.sql`: Rebuilds a known baseline schema (`customers`, `orders`).
-- `01_seed_data.sql`: Inserts valid baseline reference and transactional data.
-- `break_schema.sql`: Introduces schema drift by renaming `orders.order_total`.
-- `break_duplicates.sql`: Introduces a duplicate logical key (`order_id`).
-- `break_reference.sql`: Introduces referential and business-rule failures.
+- `sql/00_reset_demo.sql`: Rebuilds a known baseline schema (`customers`, `orders`).
+- `sql/01_seed_data.sql`: Inserts valid baseline reference and transactional data.
+- `sql/break_schema.sql`: Introduces schema drift by renaming `orders.order_total`.
+- `sql/break_duplicates.sql`: Introduces a duplicate logical key (`order_id`).
+- `sql/break_reference.sql`: Introduces referential and business-rule failures.
 - `azure-pipelines.yml`: Multi-stage Azure DevOps pipeline using direct Azure Key Vault secret retrieval (`AzureKeyVault@2`) and Azure SQL AAD access tokens for reset/seed, defect injection, and DQ contract gates.
 - `requirements.txt`: Python dependencies for Soda and Great Expectations.
-- `soda/configuration.yml`: Soda SQL Server datasource configuration using an Azure SQL access token.
-- `soda/checks.baseline.yml`: Full Soda contract suite for the green-path baseline run.
-- `soda/checks.schema.yml`: Soda schema drift check suite.
-- `soda/checks.duplicates.yml`: Soda duplicate key check suite.
-- `soda/checks.reference.yml`: Soda referential integrity check suite.
-- `ge/ge_validate_orders.py`: Great Expectations gate with scenario-specific checks and JSON report output.
+- `quality/soda/configuration.yml`: Soda SQL Server datasource configuration using an Azure SQL access token.
+- `quality/soda/checks/baseline.yml`: Full Soda contract suite for the green-path baseline run.
+- `quality/soda/checks/schema.yml`: Soda schema drift check suite.
+- `quality/soda/checks/duplicates.yml`: Soda duplicate key check suite.
+- `quality/soda/checks/reference.yml`: Soda referential integrity check suite.
+- `quality/soda/checks/orders_contract.yml`: Soda implementation of the `orders_contract` data contract (slide example).
+- `quality/ge/ge_validate_orders.py`: Great Expectations gate with scenario-specific checks and JSON report output.
+- `docs/log_review.txt`: Log capture template for recording pipeline run evidence.
+- `docs/improvements/presentation-review.md`: Working notes and slide review actions.
 
 ## Demo scenarios
 

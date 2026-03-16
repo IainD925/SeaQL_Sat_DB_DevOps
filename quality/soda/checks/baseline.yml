@@ -4,6 +4,13 @@ checks for orders:
   - duplicate_count(order_id) = 0
   - missing_count(order_total) = 0
   - min(order_total) >= 0
+  # Data contract: no_negative_price (sql_assertion equivalent)
+  - failed rows:
+      name: no_negative_price
+      fail query: |
+        SELECT order_id
+        FROM dbo.orders
+        WHERE price < 0
   - failed rows:
       name: no_orphan_customers
       fail query: |

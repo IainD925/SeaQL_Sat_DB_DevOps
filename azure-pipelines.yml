@@ -92,8 +92,8 @@ stages:
         $server = '$(SQL-HOST)'
         $db = '$(DB-NAME)'
         $token = '$(AZURE_SQL_ACCESS_TOKEN)'
-        Invoke-SqlFileWithRetry -Server $server -Database $db -AccessToken $token -InputFile '00_reset_demo.sql'
-        Invoke-SqlFileWithRetry -Server $server -Database $db -AccessToken $token -InputFile '01_seed_data.sql'
+        Invoke-SqlFileWithRetry -Server $server -Database $db -AccessToken $token -InputFile 'sql/00_reset_demo.sql'
+        Invoke-SqlFileWithRetry -Server $server -Database $db -AccessToken $token -InputFile 'sql/01_seed_data.sql'
       displayName: Reset and seed with Invoke-Sqlcmd token auth
 
 - stage: IntroduceIssue
@@ -165,7 +165,7 @@ stages:
         $server = '$(SQL-HOST)'
         $db = '$(DB-NAME)'
         $token = '$(AZURE_SQL_ACCESS_TOKEN)'
-        Invoke-SqlFileWithRetry -Server $server -Database $db -AccessToken $token -InputFile "break_${{ parameters.demoScenario }}.sql"
+        Invoke-SqlFileWithRetry -Server $server -Database $db -AccessToken $token -InputFile "sql/break_${{ parameters.demoScenario }}.sql"
       displayName: Apply defect script with Invoke-Sqlcmd token auth
 
 - stage: DQ_Gates
@@ -259,7 +259,7 @@ stages:
           }
           Write-Host "Soda scenario headline: $headline"
           # Capture Soda output for evidence while preserving CLI exit code.
-          soda scan -d dq_sql -c soda/configuration.yml soda/checks.${{ parameters.demoScenario }}.yml 2>&1 | Tee-Object -FilePath artifacts/soda_scan.log
+          soda scan -d dq_sql -c quality/soda/configuration.yml quality/soda/checks/${{ parameters.demoScenario }}.yml 2>&1 | Tee-Object -FilePath artifacts/soda_scan.log
           $code = $LASTEXITCODE
           "SodaExitCode=$code" | Out-File -FilePath artifacts/soda_exit_code.txt -Encoding utf8
           Write-Host "##vso[task.setvariable variable=SodaExitCode]$code"
@@ -320,7 +320,7 @@ stages:
       condition: always()
 
     - powershell: |
-        python ge/ge_validate_orders.py
+        python quality/ge/ge_validate_orders.py
         $code = $LASTEXITCODE
         "GxExitCode=$code" | Out-File -FilePath artifacts/gx_exit_code.txt -Encoding utf8
         Write-Host "##vso[task.setvariable variable=GxExitCode]$code"
