@@ -101,6 +101,6 @@ Expected evidence includes:
 
 ## Audience outcomes
 
-- DBAs: Add low-friction quality safety nets around current deployment workflows.
+- DBAs: Add low-friction quality safety harness around current deployment workflows.
 - Data engineers: Shift data quality left into release automation.
 - DevOps engineers: Extend standard build-test-release patterns to include data contracts.
