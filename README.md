@@ -2,9 +2,9 @@
 
 This repository contains a practical demo used in the presentation:
 
-**Database DevOps Safety Harness: Automating Data Quality Gates with Great Expectations and Soda**
+    **Database DevOps Safety Harness: Automating Data Quality Gates with Great Expectations and Soda**
 
-Goal: demonstrate data quality checks as first-class deployment tests for Azure SQL Database deployments in Azure DevOps.
+**Goal**: demonstrate data quality checks as first-class deployment tests for Azure SQL Database deployments in Azure DevOps.
 
 ## Why this demo exists
 
@@ -80,7 +80,7 @@ Expected evidence includes:
 4. Release with `demoScenario=reference` to show referential and business-rule failure.
 5. Open published artifact `dq-evidence` and pipeline logs to compare Soda vs Great Expectations outputs.
 
-## repo contents
+## Repo contents
 
 - `sql/00_reset_demo.sql`: Rebuilds a known baseline schema (`customers`, `orders`).
 - `sql/01_seed_data.sql`: Inserts valid baseline reference and transactional data.
