@@ -15,24 +15,12 @@ Database releases can pass migration steps and still fail in production because 
 - Azure DevOps pipeline gates
 - Data contract checks (Great Expectations and Soda)
 
-## What is in this repo
+The demo shows:
 
-- `sql/00_reset_demo.sql`: Rebuilds a known baseline schema (`customers`, `orders`).
-- `sql/01_seed_data.sql`: Inserts valid baseline reference and transactional data.
-- `sql/break_schema.sql`: Introduces schema drift by renaming `orders.order_total`.
-- `sql/break_duplicates.sql`: Introduces a duplicate logical key (`order_id`).
-- `sql/break_reference.sql`: Introduces referential and business-rule failures.
-- `azure-pipelines.yml`: Multi-stage Azure DevOps pipeline using direct Azure Key Vault secret retrieval (`AzureKeyVault@2`) and Azure SQL AAD access tokens for reset/seed, defect injection, and DQ contract gates.
-- `requirements.txt`: Python dependencies for Soda and Great Expectations.
-- `quality/soda/configuration.yml`: Soda SQL Server datasource configuration using an Azure SQL access token.
-- `quality/soda/checks/baseline.yml`: Full Soda contract suite for the green-path baseline run.
-- `quality/soda/checks/schema.yml`: Soda schema drift check suite.
-- `quality/soda/checks/duplicates.yml`: Soda duplicate key check suite.
-- `quality/soda/checks/reference.yml`: Soda referential integrity check suite.
-- `quality/soda/checks/orders_contract.yml`: Soda implementation of the `orders_contract` data contract (slide example).
-- `quality/ge/ge_validate_orders.py`: Great Expectations gate with scenario-specific checks and JSON report output.
-- `docs/log_review.txt`: Log capture template for recording pipeline run evidence.
-- `docs/improvements/presentation-review.md`: Working notes and slide review actions.
+- Contract tests for data shape and business rules.
+- Schema version/drift checks alongside deployment scripts.
+- Build-breaking quality gates for promotion control.
+- Shareable evidence via pipeline artifacts and logs.
 
 ## Demo scenarios
 
@@ -92,14 +80,24 @@ Expected evidence includes:
 4. Release with `demoScenario=reference` to show referential and business-rule failure.
 5. Open published artifact `dq-evidence` and pipeline logs to compare Soda vs Great Expectations outputs.
 
-## How this maps to Data Contracts and DevOps
+## repo contents
 
-This demo illustrates:
-
-- Contract tests for data shape and business rules.
-- Schema version/drift checks alongside deployment scripts.
-- Build-breaking quality gates for promotion control.
-- Shareable evidence via pipeline artifacts and logs.
+- `sql/00_reset_demo.sql`: Rebuilds a known baseline schema (`customers`, `orders`).
+- `sql/01_seed_data.sql`: Inserts valid baseline reference and transactional data.
+- `sql/break_schema.sql`: Introduces schema drift by renaming `orders.order_total`.
+- `sql/break_duplicates.sql`: Introduces a duplicate logical key (`order_id`).
+- `sql/break_reference.sql`: Introduces referential and business-rule failures.
+- `azure-pipelines.yml`: Multi-stage Azure DevOps pipeline using direct Azure Key Vault secret retrieval (`AzureKeyVault@2`) and Azure SQL AAD access tokens for reset/seed, defect injection, and DQ contract gates.
+- `requirements.txt`: Python dependencies for Soda and Great Expectations.
+- `quality/soda/configuration.yml`: Soda SQL Server datasource configuration using an Azure SQL access token.
+- `quality/soda/checks/baseline.yml`: Full Soda contract suite for the green-path baseline run.
+- `quality/soda/checks/schema.yml`: Soda schema drift check suite.
+- `quality/soda/checks/duplicates.yml`: Soda duplicate key check suite.
+- `quality/soda/checks/reference.yml`: Soda referential integrity check suite.
+- `quality/soda/checks/orders_contract.yml`: Soda implementation of the `orders_contract` data contract (slide example).
+- `quality/ge/ge_validate_orders.py`: Great Expectations gate with scenario-specific checks and JSON report output.
+- `docs/log_review.txt`: Log capture template for recording pipeline run evidence.
+- `docs/improvements/presentation-review.md`: Working notes and slide review actions.
 
 ## Audience outcomes
 
