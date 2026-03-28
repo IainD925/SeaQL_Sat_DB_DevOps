@@ -43,7 +43,7 @@ The release pipeline expects an Azure Resource Manager service connection named 
 4. Name the connection **`sc-azure-data-contracts-demo`** (or whatever you prefer - just remember to update `azureServiceConnection` in `azure-pipelines.yml` to align).
 5. Save.
 
-Note the **display name of the App Registration / Service Principal** created for this connection. You can find it by clicking **Manage Service Principal** on the service connection detail page — the name shown in the Entra ID App Registration is what you will use in the SQL `CREATE USER` statement below.
+Note the **display name of the App Registration / Service Principal**. Alternativly click **Manage App registration** on the service connection 'Details' area — this will open the Azure Entra ID App Registration page.  This is what you will use in the SQL `CREATE USER` statement below.
 
 ---
 
