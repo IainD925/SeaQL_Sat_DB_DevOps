@@ -6,7 +6,7 @@ Step-by-step instructions for configuring the Azure environment, Azure DevOps pr
 
 ## 1. Azure SQL Database
 
-You need an Azure SQL Database (logical server + database) reachable from Azure DevOps hosted agents.
+You need an Azure SQL Database (logical server + database) reachable from Azure DevOps.
 
 1. In the Azure Portal, create a **Azure SQL Server**.
 2. Create a database on that server (e.g., `db-data-contract-demo`).
