@@ -64,14 +64,22 @@ The pipeline uses `AzureKeyVault@2` directly in YAML and retrieves secrets at jo
 `azure-pipelines.yml` contains:
 
 ```yaml
-- task: AzureKeyVault@2
-   inputs:
-      azureSubscription: '$(azureServiceConnection)'
-      KeyVaultName: '$(keyVaultName)'
-      SecretsFilter: 'SQL-HOST,DB-NAME'
-      RunAsPreJob: true
+variables:
+- name: azureServiceConnection
+  value: sc-azure-data-contracts-demo
+- name: keyVaultName
+  value: kv-db-devops-harness-uks
+...
+stages:
+...
+    - task: AzureKeyVault@2
+      displayName: Load SQL connection secrets from Key Vault
+      inputs:
+        azureSubscription: '$(azureServiceConnection)'
+        KeyVaultName: '$(keyVaultName)'
+        SecretsFilter: 'SQL-HOST,DB-NAME'
+        RunAsPreJob: true
 ```
-
 `RunAsPreJob: true` which ensures secrets are available to all subsequent tasks in the job.
 
 ### Optional multi-environment vault naming
@@ -91,20 +99,19 @@ Using SSMS, Azure Data Studio, or the Azure Portal Query Editor, connect to the 
 ```sql
 CREATE USER [<service-principal-display-name>] FROM EXTERNAL PROVIDER;
 ```
-
 Replace `<service-principal-display-name>` with the exact display name of the service principal from step 3 (e.g., `sc-azure-data-contracts-demo` or whatever the App Registration is named in Entra ID).
 
 > **Important:** Run this while connected to the **specific database**, not `master`. This creates a contained database user scoped to that database.
 
 ### Grant permissions
 
-The pipeline runs DDL (`DROP TABLE`, `CREATE TABLE`, `sp_rename`) and DML (`INSERT`, `SELECT`), so the simplest option is:
+The pipeline runs DDL (`DROP TABLE`, `CREATE TABLE`, `sp_rename`) and DML (`INSERT`, `SELECT`), for demo purposes the simplest option is:
 
 ```sql
 ALTER ROLE db_owner ADD MEMBER [<service-principal-display-name>];
 ```
 
-For least-privilege instead of `db_owner`:
+However for least-privilege use:
 
 ```sql
 ALTER ROLE db_ddladmin   ADD MEMBER [<service-principal-display-name>];
