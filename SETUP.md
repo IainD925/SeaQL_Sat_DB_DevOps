@@ -31,7 +31,7 @@ You will use this admin account in step 5 to create the contained database user 
 
 ## 3. Azure DevOps Service Connection
 
-The pipeline expects an Azure Resource Manager service connection named `sc-azure-data-contracts-demo`.
+The release pipeline expects an Azure Resource Manager service connection named `sc-azure-data-contracts-demo`.
 
 1. In your Azure DevOps project, go to **Project Settings → Service connections**.
 2. Click **New service connection → Azure Resource Manager → Service principal (automatic)** (or manual if you have an existing App Registration).
