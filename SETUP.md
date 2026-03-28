@@ -1,18 +1,22 @@
 # Setup Guide
 
-Step-by-step instructions for configuring the Azure environment, Azure DevOps project, and database permissions required to run this demo pipeline.
+Deploying this projet is straightforward -  6 steps with instructions to creating and configuring resources and permissions to run this demo.
+
+You need an Azure subscription with an Azure SQL Server and a dummy Database reachable from Azure DevOps.
+
+Azure offer Azure SQL Server with 10 free databases - I strongly recommend using that offer when testing!
+
+It should go without saving but you deploy at your own risk.  No warrenty, safety, supoprt or assurance is provided!
 
 ---
 
-## 1. Azure SQL Database
-
-You need an Azure SQL Database (logical server + database) reachable from Azure DevOps.
+## Step 1. Azure resources
 
 1. In the Azure Portal, create a **Azure SQL Server**.
-2. Create a database on that server (e.g., `db-data-contract-demo`).
+2. Create a database on that server (e.g. `db-data-contract-demo`).
 3. Under the SQL Server's **Networking** settings, ensure **Allow Azure services and resources to access this server** is enabled so hosted build agents can connect.
 
-Record the fully qualified server name (e.g., `your-server.database.windows.net`) and database name — these become the `SQL-HOST` and `DB-NAME` values used by the pipeline.
+Record the fully qualified server name (e.g. `your-server.database.windows.net`) and database name — these become the `SQL-HOST` and `DB-NAME` values used by the pipeline.
 
 ---
 
@@ -132,7 +136,7 @@ ORDER BY USER_NAME(member_principal_id) ASC;
 3. On the first run, Azure DevOps will prompt you to authorize the service connection — approve it.
 4. Run with the `demoScenario` parameter set to `baseline` for the first test.
 
----
+--- Information, Troubleshooting Cnd clean-up
 
 ## 7. How Token Authentication Works at Runtime
 
