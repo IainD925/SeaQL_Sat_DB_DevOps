@@ -1,63 +1,47 @@
 # Setup Guide
 
-Step-by-step instructions for configuring the Azure environment, Azure DevOps project, and database permissions required to run this demo pipeline.
+Use this once to prepare the Azure resources and Azure DevOps connection needed by the demo.
 
----
+## 1. Create Azure SQL
 
-## 1. Azure SQL Database
+Create an Azure SQL logical server and database that Azure DevOps hosted agents can reach.
 
-You need an Azure SQL Database (logical server + database) reachable from Azure DevOps hosted agents.
-
-1. In the Azure Portal, create a **Azure SQL Server**.
+1. In the Azure Portal, create an **Azure SQL Server**.
 2. Create a database on that server (e.g., `db-data-contract-demo`).
-3. Under the SQL Server's **Networking** settings, ensure **Allow Azure services and resources to access this server** is enabled so hosted build agents can connect.
+3. Under **Networking**, enable **Allow Azure services and resources to access this server**.
 
 Record the fully qualified server name (e.g., `your-server.database.windows.net`) and database name — these become the `SQL-HOST` and `DB-NAME` values used by the pipeline.
 
----
+## 2. Set an Entra ID admin
 
-## 2. Microsoft Entra ID (AAD) Admin on the SQL Server
-
-The pipeline uses Entra ID token authentication, so the SQL Server must have an Entra ID admin assigned.
+The pipeline uses Entra ID token authentication, so the SQL Server needs an Entra ID admin.
 
 1. In the Azure Portal, navigate to your **SQL Server** resource.
 2. Go to **Settings → Microsoft Entra ID** (formerly Azure Active Directory).
 3. Click **Set admin** and choose an Entra ID user or group you control.
 4. Save.
 
-You will use this admin account in step 5 to create the contained database user for the pipeline's service principal.
+## 3. Create the Azure DevOps service connection
 
----
-
-## 3. Azure DevOps Service Connection
-
-The pipeline expects an Azure Resource Manager service connection named `sc-azure-data-contracts-demo`.
+The pipeline expects an Azure Resource Manager service connection named `sc-azure-data-contracts-demo` by default.
 
 1. In your Azure DevOps project, go to **Project Settings → Service connections**.
 2. Click **New service connection → Azure Resource Manager → Service principal (automatic)** (or manual if you have an existing App Registration).
 3. Select the subscription and resource group containing your SQL Server.
-4. Name the connection **`sc-azure-data-contracts-demo`** (or whatever you prefer - just remember to update `azureServiceConnection` in `azure-pipelines.yml` to align).
+4. Name the connection **`sc-azure-data-contracts-demo`**. If you use a different name, update `azureServiceConnection` in `azure-pipelines.yml`.
 5. Save.
 
-Note the **display name of the App Registration / Service Principal** created for this connection. You can find it by clicking **Manage Service Principal** on the service connection detail page — the name shown in the Entra ID App Registration is what you will use in the SQL `CREATE USER` statement below.
+Note the service principal display name. You will use it in step 5.
 
----
+## 4. Create Key Vault secrets
 
-## 4. Key Vault for Direct YAML Secret Retrieval
+Create or use a Key Vault and add these secrets:
 
-The pipeline uses `AzureKeyVault@2` directly in YAML and retrieves secrets at job runtime.
+1. `SQL-HOST` = your SQL server name.
+2. `DB-NAME` = your database name.
+3. Grant the service principal the `Key Vault Secrets User` role.
 
-1. In the Azure Portal, create a Key Vault (e.g. `kv-db-devops-harness-uks`).
-2. Add two secrets:
-
-   | Secret Name | Value |
-   |---|---|
-   | `SQL-HOST` | `your-server.database.windows.net` |
-   | `DB-NAME`  | `your-database-name` |
-
-3. Under **Access control (IAM)** grant the Azure DevOps service principal the role 'Key Vault Secrets User'.
-
-`azure-pipelines.yml` contains:
+The pipeline retrieves them with `AzureKeyVault@2`:
 
 ```yaml
 - task: AzureKeyVault@2
@@ -68,11 +52,7 @@ The pipeline uses `AzureKeyVault@2` directly in YAML and retrieves secrets at jo
       RunAsPreJob: true
 ```
 
-`RunAsPreJob: true` which ensures secrets are available to all subsequent tasks in the job.
-
-### Optional multi-environment vault naming
-
-For Dev/Test/Prod, use separate vaults and set `keyVaultName` per stage (for example, `kv-db-devops-harness-dev`, `kv-db-devops-harness-test`, `kv-db-devops-harness-prod`).
+`RunAsPreJob: true` ensures secrets are available to all subsequent tasks in the job.
 
 ---
 
@@ -88,9 +68,9 @@ Using SSMS, Azure Data Studio, or the Azure Portal Query Editor, connect to the 
 CREATE USER [<service-principal-display-name>] FROM EXTERNAL PROVIDER;
 ```
 
-Replace `<service-principal-display-name>` with the exact display name of the service principal from step 3 (e.g., `sc-azure-data-contracts-demo` or whatever the App Registration is named in Entra ID).
+Replace `<service-principal-display-name>` with the exact display name from step 3.
 
-> **Important:** Run this while connected to the **specific database**, not `master`. This creates a contained database user scoped to that database.
+Then grant permissions.
 
 ### Grant permissions
 
@@ -108,7 +88,7 @@ ALTER ROLE db_datawriter ADD MEMBER [<service-principal-display-name>];
 ALTER ROLE db_datareader ADD MEMBER [<service-principal-display-name>];
 ```
 
-### Verify
+Verify the role membership:
 
 ```sql
 SELECT 
@@ -123,9 +103,7 @@ INNER JOIN sys.database_principals rp
 ORDER BY USER_NAME(member_principal_id) ASC;
 ```
 
----
-
-## 6. Pipeline Setup
+## 6. Create the pipeline
 
 1. In Azure DevOps, go to **Pipelines → New pipeline**.
 2. Point it at this repository and select `azure-pipelines.yml`.
@@ -161,14 +139,12 @@ Azure SQL validates the token's `oid` / `appid` claim against the contained data
 | `pip install` fails for `pyodbc` | Missing C build tools on Linux agents | This pipeline uses `windows-latest`; if switching to Linux, install `unixodbc-dev` first |
 | `AzureKeyVault@2` cannot read secrets | Service connection identity is missing `get`/`list` on vault secrets | Grant Key Vault Secrets `Get` and `List` to the service principal used by `sc-azure-data-contracts-demo` |
 
----
 
-## 9. Cleaning Up
+## 9. Clean up
 
 To tear down the demo resources:
 
-1. Delete the Azure SQL Database and logical server (or just the database if the server is shared).
+1. Delete the Azure SQL Database and logical server if you no longer need them.
 2. Remove the Key Vault secrets or delete the Key Vault.
 3. Delete the service connection in Azure DevOps.
-4. Remove pipeline access from the Key Vault or delete the Key Vault.
-5. Delete the pipeline definition if no longer needed.
+4. Delete the pipeline definition if no longer needed.
