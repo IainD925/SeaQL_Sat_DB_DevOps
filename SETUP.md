@@ -10,7 +10,7 @@ Create an Azure SQL logical server and database that Azure DevOps hosted agents 
 2. Create a database on that server (e.g., `db-data-contract-demo`).
 3. Under **Networking**, enable **Allow Azure services and resources to access this server**.
 
-Record the fully qualified server name (e.g., `your-server.database.windows.net`) and database name — these become the `SQL-HOST` and `DB-NAME` values used by the pipeline.
+Record the fully qualified server name (e.g. `your-server.database.windows.net`) and database name — these become the `SQL-HOST` and `DB-NAME` values used by the pipeline.
 
 ## 2. Set an Entra ID admin
 
@@ -74,13 +74,13 @@ Then grant permissions.
 
 ### Grant permissions
 
-The pipeline runs DDL (`DROP TABLE`, `CREATE TABLE`, `sp_rename`) and DML (`INSERT`, `SELECT`), so the simplest option is:
+The pipeline runs DDL (`DROP TABLE`, `CREATE TABLE`, `sp_rename`) and DML (`INSERT`, `SELECT`), for demo purposes the simplest option is:
 
 ```sql
 ALTER ROLE db_owner ADD MEMBER [<service-principal-display-name>];
 ```
 
-For least-privilege instead of `db_owner`:
+However for least-privilege use:
 
 ```sql
 ALTER ROLE db_ddladmin   ADD MEMBER [<service-principal-display-name>];
@@ -112,9 +112,9 @@ ORDER BY USER_NAME(member_principal_id) ASC;
 
 ---
 
-## 7. How Token Authentication Works at Runtime
+## 7. Runtime token authentication
 
-Understanding the flow helps with troubleshooting:
+The flow is:
 
 1. The `AzureCLI@2` task runs `az account get-access-token --resource https://database.windows.net` using the service connection's identity.
 2. Azure returns a short-lived OAuth access token scoped to Azure SQL.

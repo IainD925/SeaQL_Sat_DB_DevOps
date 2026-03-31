@@ -18,7 +18,7 @@ variables:
 - name: azureServiceConnection
   value: sc-azure-data-contracts-demo
 - name: keyVaultName
-  value: kv-db-devops-harness-uks
+  value: kv-db-devops-uks
 - name: pythonVersion
   value: '3.11'
 - name: vmImage
