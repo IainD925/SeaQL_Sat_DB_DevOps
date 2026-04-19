@@ -1,17 +1,18 @@
-# Database DevOps Safety Harness
+# Database DevOps Safety Harness: Automating Data Quality Gates with Great Expectations and Soda
 
-This repository is a demo for the presentation:
+Three simple questions:
+- Who controls your source data?
+- Do you trust them not to change it?
+- When something changes - how do you usually find out about it?
 
-    Database DevOps Safety Harness: Automating Data Quality Gates with Great Expectations and Soda
+What is Trust?  How about: “repeatedly demonstrating you do as you say you will do”
 
-The goal is simple: treat data quality checks as deployment gates for Azure SQL changes in Azure DevOps.
+Trust in data is the heart of this demo because 'Trust' and 'Hope' lead to very different outcomes.
 
-## What it demonstrates
-
-- Reset and seed a known-good database state.
-- Introduce an intentional defect.
-- Run Soda and Great Expectations as release gates.
-- Publish evidence that shows why a deployment passed or failed.
+# Demo goal:
+- Provde a database with a green release.
+- Introduce change that will break the release / normal operations and finally
+- Catch and communicate the failure before a technical issue becomes a Trust issue.
 
 ## Demo scenarios
 
